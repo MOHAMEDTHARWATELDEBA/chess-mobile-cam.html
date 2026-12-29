@@ -16,11 +16,11 @@ main{max-width:1200px;margin:auto;padding:18px;display:grid;grid-template-column
 .sq{border:0;border-radius:0;position:relative;display:grid;place-items:center;padding:0;aspect-ratio:1;font-size:clamp(25px,5.8vw,58px);line-height:1;cursor:pointer;color:#161b24;text-shadow:0 2px 2px #0003}
 .light{background:#e8d9bb}.dark{background:#8a684d}.sq.sel{box-shadow:inset 0 0 0 5px #f2c66d}.sq.legal:after{content:"";width:23%;height:23%;border-radius:50%;background:#1b8b5b99;position:absolute}.sq.capture:after{content:"";position:absolute;inset:4px;border:5px solid #1b8b5b99;border-radius:50%}
 .sq.best-from{box-shadow:inset 0 0 0 5px #3bc78a}.sq.best-to{background-image:linear-gradient(#36c98a66,#36c98a66)}.sq.last{background-image:linear-gradient(#f2c66d55,#f2c66d55)}
-.coord{position:absolute;font-size:10px;color:#334155;left:4px;top:2px;pointer-events:none}.sq.dark .coord{color:#f8e7cf}
+.board-overlay{position:absolute;inset:5px;width:calc(100% - 10px);height:calc(100% - 10px);z-index:5;pointer-events:none;overflow:visible}.arrow-label{font:700 24px system-ui;paint-order:stroke;stroke:#101827;stroke-width:5px;stroke-linejoin:round;fill:#fff}.coord{position:absolute;font-size:10px;color:#334155;left:4px;top:2px;pointer-events:none}.sq.dark .coord{color:#f8e7cf}
 .controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}.btn,select,input{border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:10px 13px;border-radius:9px;font:inherit}.btn{cursor:pointer}.btn.primary{background:var(--accent);color:#1b2431;border-color:var(--accent);font-weight:750}.btn:disabled{opacity:.45;cursor:not-allowed}
-h2{font-size:17px;margin:0 0 12px}.muted{color:var(--muted)}.row{display:flex;justify-content:space-between;align-items:center;gap:10px}.evalbox{display:flex;align-items:center;gap:12px}.eval{font-size:30px;font-weight:800;min-width:78px}.bar{height:12px;background:#111827;border-radius:20px;overflow:hidden;flex:1;border:1px solid #3a4b63}.bar>div{height:100%;background:#f0f2f5;width:50%;transition:width .3s}
+h2{font-size:17px;margin:0 0 12px}.muted{color:var(--muted)}.row{display:flex;justify-content:space-between;align-items:center;gap:10px}.evalbox{display:flex;align-items:center;gap:12px}.eval-meter{position:relative;height:24px;margin-top:10px;background:#101827;border:1px solid #40516b;border-radius:99px;overflow:hidden}.eval-meter .center{position:absolute;left:50%;top:0;bottom:0;width:2px;background:#8291a7;z-index:2}.eval-meter .needle{position:absolute;top:0;bottom:0;width:4px;background:#f2c66d;box-shadow:0 0 8px #f2c66d;left:50%;transition:left .3s;z-index:3}.eval-meter-labels{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:4px}.arrow-key{display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin:8px 0}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}.candidate{gap:10px;align-items:center}.candidate .move-score{margin-left:auto;text-align:right}.candidate button{border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;padding:0}.candidate.active{outline:1px solid #f2c66d}.move-grade{font-size:11px;color:var(--muted);display:block}.move-row{grid-template-columns:34px 1fr 1fr 72px}.move-cell{min-width:0}.move-cell b{display:block}.move-cell small{color:var(--muted);font-size:10px}.eval{font-size:30px;font-weight:800;min-width:78px}.bar{height:12px;background:#111827;border-radius:20px;overflow:hidden;flex:1;border:1px solid #3a4b63}.bar>div{height:100%;background:#f0f2f5;width:50%;transition:width .3s}
 .pill{font-size:12px;padding:4px 9px;border-radius:99px;background:#26364c;color:#dce8f7}.grade{font-weight:800;color:var(--accent);font-size:19px}.move-list{max-height:230px;overflow:auto;border:1px solid var(--line);border-radius:10px}.move-row{display:grid;grid-template-columns:42px 1fr 1fr 70px;gap:8px;padding:8px 10px;border-bottom:1px solid #2c3a50;font-variant-numeric:tabular-nums}.move-row:last-child{border:0}.move-row.active{background:#31425b}.move-row span:last-child{text-align:right}
-.camera{width:100%;aspect-ratio:16/9;background:#080d16;border-radius:10px;overflow:hidden;position:relative}.camera video{width:100%;height:100%;object-fit:contain;background:#05080e}.camera canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:auto}.camera .placeholder{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--muted);padding:20px}
+.camera{width:100%;aspect-ratio:16/9;background:#080d16;border-radius:10px;overflow:hidden;position:relative}.camera video{width:100%;height:100%;object-fit:cover}.camera-hud{position:absolute;inset:10px;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none;z-index:4}.camera-hud-top,.camera-hud-bottom{align-self:flex-start;max-width:100%;background:#07111ddd;border:1px solid #ffffff35;border-radius:10px;padding:8px 11px;box-shadow:0 4px 18px #0007;backdrop-filter:blur(5px)}.camera-hud-top{display:flex;gap:10px;align-items:center}.camera-hud .hud-eval{font-size:21px;font-weight:850;color:#f2c66d}.camera-hud .hud-label{font-size:11px;color:#c5d3e5}.camera-hud .hud-move{font-size:16px;font-weight:800;color:#36e39a}.camera-hud-bottom{align-self:stretch;display:flex;align-items:center;justify-content:space-between;gap:8px}.camera-hud .hud-arrow{font-size:24px;color:#36e39a;font-weight:900}.camera-hud .hud-candidates{font-size:11px;color:#d6e3f3;text-align:right}.camera .placeholder{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--muted);padding:20px}.camera .guide{position:absolute;inset:12% 13%;border:2px dashed #f2c66d;border-radius:8px;pointer-events:none;box-shadow:0 0 0 999px #0002}
 .note{font-size:12px;color:var(--muted);margin-top:9px}.status{padding:10px 12px;background:#101b2b;border:1px solid var(--line);border-radius:9px;color:#c9d8e9;margin-top:10px;min-height:42px}
 .candidates{display:grid;gap:8px}.candidate{display:flex;justify-content:space-between;background:#202f46;padding:9px 11px;border-radius:8px}.candidate b{color:var(--accent)}
 footer{text-align:center;color:var(--muted);font-size:12px;padding:12px 18px 24px}
@@ -32,7 +32,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px 18px 24p
 <main>
 <section class="panel">
   <div class="row" style="margin-bottom:12px"><h2>Chess board</h2><span class="pill" id="turn">White to move</span></div>
-  <div class="board-wrap"><div class="board" id="board" aria-label="Interactive chessboard"></div></div>
+  <div class="board-wrap"><div class="board" id="board" aria-label="Interactive chessboard"></div><svg class="board-overlay" id="boardOverlay" viewBox="0 0 800 800" preserveAspectRatio="none" aria-hidden="true"><defs><marker id="arrGreen" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#36e39a"/></marker><marker id="arrBlue" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#54b7ff"/></marker><marker id="arrOrange" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#ffb454"/></marker></defs><g id="arrowLayer"></g></svg></div>
   <div class="controls">
     <button class="btn primary" id="undo">Undo</button><button class="btn" id="flip">Flip board</button><button class="btn" id="reset">New game</button><button class="btn" id="analyze">Analyze position</button>
   </div>
@@ -42,19 +42,17 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px 18px 24p
 <section style="display:grid;gap:18px;align-content:start">
   <section class="panel">
     <h2>Live camera</h2>
-    <div class="camera" id="cameraStage"><video id="video" autoplay playsinline muted></video><canvas id="overlay"></canvas><div class="placeholder" id="camPlaceholder">Camera is off<br><small>Start camera and position the phone so the whole board is visible.</small></div></div>
+    <div class="camera"><video id="video" autoplay playsinline muted></video><div class="camera-hud" id="cameraHud"><div class="camera-hud-top"><span class="hud-eval" id="camEval">—</span><span class="hud-label">LIVE EVALUATION</span></div><div class="camera-hud-bottom"><div><div class="hud-label">BEST MOVE</div><div class="hud-move" id="camBest">Analyze position</div></div><div class="hud-arrow">➜</div><div class="hud-candidates" id="camAlternatives">Top moves appear here</div></div></div><div class="placeholder" id="camPlaceholder">Camera is off<br><small>Start camera and position the phone at an angle facing the board.</small></div><div class="guide" id="guide" hidden></div></div>
     <div class="controls"><button class="btn primary" id="startCam">Start camera</button><button class="btn" id="stopCam" disabled>Stop camera</button><select id="camFacing" aria-label="Camera"><option value="environment">Back camera</option><option value="user">Front camera</option></select></div>
-    <div class="controls"><button class="btn" id="calibrate" disabled>Calibrate board corners</button><button class="btn" id="autoDetect" disabled>Start auto-detection</button><button class="btn" id="resetCalibration" disabled>Reset calibration</button></div>
-    <div class="status" id="visionStatus">Start the camera, then calibrate the four outer corners of the physical board in this order: top-left, top-right, bottom-right, bottom-left.</div>
-    <p class="note">After calibration, the page rectifies the angled view and detects changed squares. Keep the camera fixed and use steady lighting. The board must match the digital board position; start with the standard initial position. Detection is experimental and can be affected by hands, glare, shadows and piece designs.</p>
+    <p class="note">Camera access requires HTTPS (GitHub Pages is supported) and permission. Camera preview only in this build; play moves on the digital board. The arrows and evaluation are drawn on the digital board, not yet recognized from physical pieces.</p>
   </section>
   <section class="panel">
     <h2>Position evaluation</h2>
-    <div class="evalbox"><div class="eval" id="eval">—</div><div class="bar"><div id="barFill"></div></div><span class="pill" id="depth">Depth —</span></div>
+    <div class="evalbox"><div class="eval" id="eval">—</div><div class="bar"><div id="barFill"></div></div><span class="pill" id="depth">Depth —</span></div><div class="eval-meter" title="Evaluation from Black advantage (left) to White advantage (right)"><div class="center"></div><div class="needle" id="evalNeedle"></div></div><div class="eval-meter-labels"><span>Black +</span><span>Equal</span><span>White +</span></div><div class="arrow-key"><span><i class="dot" style="background:#36e39a"></i>Best move</span><span><i class="dot" style="background:#54b7ff"></i>Alternative 2</span><span><i class="dot" style="background:#ffb454"></i>Alternative 3</span></div>
     <div class="row" style="margin-top:12px"><span class="muted">Last move</span><span class="grade" id="grade">Waiting</span></div>
     <div class="row" style="margin-top:7px"><span class="muted">Best move</span><b id="bestMove">—</b></div>
     <div class="row" style="margin-top:7px"><span class="muted">Played move</span><b id="playedMove">—</b></div>
-    <div class="row" style="margin-top:7px"><span class="muted">Loss vs best</span><b id="loss">—</b></div>
+    <div class="row" style="margin-top:7px"><span class="muted">Loss vs best</span><b id="loss">—</b></div><div class="row" style="margin-top:7px"><span class="muted">Evaluation change</span><b id="evalChange">—</b></div>
     <h2 style="margin-top:17px">Top candidate moves</h2><div class="candidates" id="candidates"><div class="muted">Make a move to see engine suggestions.</div></div>
   </section>
   <section class="panel">
@@ -65,15 +63,12 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px 18px 24p
 </main>
 <footer>Chess AI Coach · Runs in your browser. Engine is downloaded from a public CDN; no account or backend required.</footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
-<script async src="https://docs.opencv.org/4.x/opencv.js"></script>
 <script>
 (() => {
 "use strict";
 const $=id=>document.getElementById(id), game=new Chess();
 const glyph={wp:"♙",wn:"♘",wb:"♗",wr:"♖",wq:"♕",wk:"♔",bp:"♟",bn:"♞",bb:"♝",br:"♜",bq:"♛",bk:"♚"};
-let selected=null,flipped=false,engine=null,engineReady=false,stream=null,lastMove=null,analysisToken=0,lastAnalysis=null,moveEvaluations=[];
-let cvReady=false,calibrationMode=false,corners=[],warpCanvas=null,baseline=null,detecting=false,visionTimer=null,stableFrames=0,lastChangedKey="",lastAcceptedAt=0;
-const overlay=$("overlay"), video=$("video"), overlayCtx=overlay.getContext("2d");
+let selected=null,flipped=false,engine=null,engineReady=false,stream=null,lastMove=null,analysisToken=0,lastAnalysis=null,moveEvaluations=[],currentArrows=[],selectedArrow=0;
 const files="abcdefgh";
 function squareName(r,c){return files[c]+(8-r)}
 function render(){
@@ -110,16 +105,32 @@ function onSquare(sq){
 }
 function renderHistory(){
  const hist=game.history({verbose:true}),el=$("history");el.innerHTML="";
- for(let i=0;i<hist.length;i+=2){const row=document.createElement("div");row.className="move-row";
+ for(let i=0;i<hist.length;i+=2){
+  const row=document.createElement("div");row.className="move-row";
   const n=document.createElement("span");n.textContent=(i/2+1)+".";
-  const w=document.createElement("span");w.textContent=hist[i]?.san||"";
-  const bl=document.createElement("span");bl.textContent=hist[i+1]?.san||"";
-  const ev=document.createElement("span");ev.textContent=moveEvaluations[Math.floor(i/2)]||"";
-  row.append(n,w,bl,ev);el.append(row);
+  const w=document.createElement("span");w.className="move-cell";w.innerHTML=`<b>${hist[i]?.san||""}</b><small class="move-grade">${moveEvaluations[i]||""}</small>`;
+  const bl=document.createElement("span");bl.className="move-cell";bl.innerHTML=`<b>${hist[i+1]?.san||""}</b><small class="move-grade">${moveEvaluations[i+1]||""}</small>`;
+  row.append(n,w,bl);el.append(row);
  }
  el.scrollTop=el.scrollHeight;
 }
-function setEval(cp){const pawns=cp/100;$("eval").textContent=(pawns>0?"+":"")+pawns.toFixed(2);const white=Math.max(3,Math.min(97,50+Math.atan(pawns/3)*31));$("barFill").style.width=white+"%";}
+function squareCenter(sq){let f=files.indexOf(sq[0]),rank=Number(sq[1])-1;if(flipped){f=7-f;rank=7-rank;}return {x:(f+.5)*100,y:(7-rank+.5)*100};}
+function drawArrows(){
+ const layer=$("arrowLayer");if(!layer)return;layer.innerHTML="";
+ const colors=["#36e39a","#54b7ff","#ffb454"],markers=["arrGreen","arrBlue","arrOrange"];
+ currentArrows.slice(0,3).forEach((a,i)=>{
+  if(!a.uci||a.uci.length<4)return;
+  const from=squareCenter(a.uci.slice(0,2)),to=squareCenter(a.uci.slice(2,4));
+  const dx=to.x-from.x,dy=to.y-from.y,len=Math.hypot(dx,dy)||1;
+  const x1=from.x+dx/len*13,y1=from.y+dy/len*13,x2=to.x-dx/len*18,y2=to.y-dy/len*18;
+  const ns="http://www.w3.org/2000/svg",line=document.createElementNS(ns,"line");
+  line.setAttribute("x1",x1*8);line.setAttribute("y1",y1*8);line.setAttribute("x2",x2*8);line.setAttribute("y2",y2*8);
+  line.setAttribute("stroke",colors[i]);line.setAttribute("stroke-width",i===0?13:10);line.setAttribute("stroke-linecap","round");line.setAttribute("marker-end",`url(#${markers[i]})`);line.setAttribute("opacity",i===0?".96":".82");layer.append(line);
+  const text=document.createElementNS(ns,"text");text.setAttribute("x",to.x*8);text.setAttribute("y",to.y*8-18);text.setAttribute("text-anchor","middle");text.setAttribute("class","arrow-label");text.setAttribute("fill",colors[i]);text.textContent=a.scoreLabel||a.deltaLabel||"";layer.append(text);
+ });
+}
+function updateCameraHud(bestText,alternatives){$("camEval").textContent=$("eval").textContent;$("camBest").textContent=bestText||"—";$("camAlternatives").textContent=alternatives||"";}
+function setEval(cp){const pawns=cp/100;$("eval").textContent=(pawns>0?"+":"")+pawns.toFixed(2);const white=Math.max(3,Math.min(97,50+Math.atan(pawns/3)*31));$("barFill").style.width=white+"%";$("evalNeedle").style.left=white+"%";}
 function initEngine(){
  try{
   const workerCode=`importScripts('https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js');`;
@@ -131,7 +142,7 @@ function initEngine(){
 }
 let currentResolve=null,engineLines=[];
 function handleEngine(line){
- if(line==="uciok"){engine.postMessage("isready");return}
+ if(line==="uciok"){engine.postMessage("setoption name MultiPV value 3");engine.postMessage("isready");return}
  if(line==="readyok"){engineReady=true;$("engineState").textContent="Stockfish ready";return}
  if(line.startsWith("info ")){engineLines.push(line);return}
  if(line.startsWith("bestmove ")){
@@ -146,151 +157,72 @@ function runEngine(fen,depth=10){
  });
 }
 function parseInfo(lines){
- const parsed=[];
- for(const l of lines){const m=l.match(/depth (\d+).*?score (cp|mate) (-?\d+).*? pv ([a-h][1-8][a-h][1-8][qrbn]?)/);if(m)parsed.push({depth:+m[1],type:m[2],score:+m[3],pv:m[4]});}
- return parsed.sort((a,b)=>b.depth-a.depth);
+ const bestByPv=new Map();
+ for(const l of lines){
+  if(!l.startsWith("info "))continue;
+  const d=l.match(/\bdepth (\d+)/),pv=l.match(/\bpv ((?:[a-h][1-8]){2}[qrbn]?)/),sc=l.match(/\bscore (cp|mate) (-?\d+)/),mp=l.match(/\bmultipv (\d+)/);
+  if(!d||!pv||!sc)continue;
+  const item={depth:+d[1],type:sc[1],score:+sc[2],pv:pv[1],multipv:mp?+mp[1]:1};
+  const old=bestByPv.get(item.multipv);if(!old||item.depth>=old.depth)bestByPv.set(item.multipv,item);
+ }
+ return [...bestByPv.values()].sort((a,b)=>a.multipv-b.multipv);
+}
+function scoreWhite(info,fen){if(!info)return 0;const raw=info.type==="mate"?(info.score>0?10000:-10000):info.score;return fen.split(" ")[1]==="w"?raw:-raw;}
+function formatScore(info,fen){if(!info)return "—";const cp=scoreWhite(info,fen);return Math.abs(cp)>=9900?(cp>0?"M":"−M")+Math.abs(info.score):(cp>0?"+":"")+(cp/100).toFixed(2);}
+function buildArrows(infos,fen){
+ const best=infos.length?scoreWhite(infos[0],fen):0,turn=fen.split(" ")[1],out=[];
+ for(const x of infos){const cp=scoreWhite(x,fen),loss=turn==="w"?best-cp:cp-best;out.push({uci:x.pv,scoreLabel:formatScore(x,fen),deltaLabel:out.length===0?"BEST":((loss/100).toFixed(2)+" ↓"),loss:Math.max(0,loss)});}
+ return out;
 }
 function uciToSan(fen,uci){const c=new Chess(fen);const m=c.move({from:uci.slice(0,2),to:uci.slice(2,4),promotion:uci[4]||"q"});return m?m.san:uci;}
 async function analyzeMove(beforeFen,played){
  const token=++analysisToken;
  if(!engineReady){$("grade").textContent="Engine offline";return}
  const afterFen=game.fen();
- const after=await runEngine(afterFen,10);if(token!==analysisToken||!after)return;
- const info=parseInfo(after.lines),top=info[0];
- if(top){setEval(top.type==="mate"?(top.score>0?10000:-10000):top.score);$("depth").textContent="Depth "+top.depth;}
- $("bestMove").textContent=after.best&&after.best!=="(none)"?uciToSan(afterFen,after.best):"—";
- $("playedMove").textContent=played.san;
- // Evaluate the best move from the pre-move position and compare the played position score.
- const pre=await runEngine(beforeFen,9);if(token!==analysisToken||!pre)return;
+ // Compare the played position with the best continuation available before the move.
+ const pre=await runEngine(beforeFen,11);if(token!==analysisToken||!pre)return;
  const preInfo=parseInfo(pre.lines),preTop=preInfo[0];
  const bestSan=pre.best&&pre.best!=="(none)"?uciToSan(beforeFen,pre.best):"—";
- $("bestMove").textContent=bestSan;
- let loss=0;
- if(preTop&&top&&preTop.type==="cp"&&top.type==="cp"){
-   const side=played.color==="w"?1:-1;
-   loss=Math.max(0,side*(preTop.score-top.score)); // rough centipawn loss; scores may be perspective-dependent
- }
- $("loss").textContent=loss?Math.round(loss)+" cp":"—";
- let grade="Good";
- if(loss<20)grade="Best / Excellent";
- else if(loss<50)grade="Good";
- else if(loss<100)grade="Inaccuracy ?!";
- else if(loss<200)grade="Mistake ?";
- else grade="Blunder ??";
+ const after=await runEngine(afterFen,11);if(token!==analysisToken||!after)return;
+ const afterInfo=parseInfo(after.lines),afterTop=afterInfo[0];
+ if(afterTop){setEval(scoreWhite(afterTop,afterFen));$("depth").textContent="Depth "+afterTop.depth;}
+ const beforeBestWhite=scoreWhite(preTop,beforeFen),afterWhite=scoreWhite(afterTop,afterFen);
+ const loss=Math.max(0,played.color==="w"?beforeBestWhite-afterWhite:afterWhite-beforeBestWhite);
+ const change=played.color==="w"?afterWhite-beforeBestWhite:beforeBestWhite-afterWhite;
+ $("bestMove").textContent=bestSan;$("playedMove").textContent=played.san;
+ $("loss").textContent=loss<3?"0.00":(loss/100).toFixed(2)+" pawns ("+Math.round(loss)+" cp)";
+ $("evalChange").textContent=(change>=0?"+":"")+(change/100).toFixed(2)+" pawns for "+(played.color==="w"?"White":"Black");
+ let grade="Good";if(loss<15)grade="Best";else if(loss<35)grade="Excellent";else if(loss<70)grade="Good";else if(loss<150)grade="Inaccuracy";else if(loss<300)grade="Mistake";else grade="Blunder";
  $("grade").textContent=grade;
- moveEvaluations[Math.floor((game.history().length-1)/2)]=grade;
- renderHistory();
- const candidates=[];
- if(preInfo.length){for(const p of preInfo.slice(0,3)){const san=uciToSan(beforeFen,p.pv);candidates.push({san,score:p.type==="mate"?"M"+p.score:(p.score/100).toFixed(2)});}}
- $("candidates").innerHTML=candidates.length?candidates.map(x=>`<div class="candidate"><b>${x.san}</b><span>${x.score}</span></div>`).join(""):'<div class="muted">No candidate lines returned.</div>';
- $("message").textContent="Analysis complete. "+grade+". Best continuation: "+bestSan;
+ moveEvaluations[game.history().length-1]=grade+" · Δ "+(change>=0?"+":"")+(change/100).toFixed(2);renderHistory();
+ currentArrows=buildArrows(afterInfo,afterFen);drawArrows();
+ const candidates=afterInfo.slice(0,3).map((x,i)=>({san:uciToSan(afterFen,x.pv),score:formatScore(x,afterFen),delta:currentArrows[i]?.deltaLabel||"",uci:x.pv}));
+ $("candidates").innerHTML=candidates.length?candidates.map((x,i)=>`<div class="candidate ${i===0?"active":""}"><button type="button" onclick="window.chessCoachShowArrow(${i})"><b>${i+1}. ${x.san}</b><small class="move-grade">${x.uci.slice(0,2)} → ${x.uci.slice(2,4)}</small></button><span class="move-score"><b>${x.score}</b><small class="move-grade">${x.delta}</small></span></div>`).join(""):'<div class="muted">No candidate lines returned.</div>';
+ updateCameraHud(candidates[0]?candidates[0].san+"  "+candidates[0].uci.slice(0,2)+" → "+candidates[0].uci.slice(2,4):"—",candidates.slice(1).map((x,i)=>(i+2)+". "+x.san+" "+x.score).join("  ·  "));
+ $("message").textContent="Your move: "+played.san+" · "+grade+" · Best next move: "+(candidates[0]?.san||"—")+". Arrows show the top 3 continuations from the current position.";
 }
-$("undo").onclick=()=>{const m=game.undo();if(m){selected=null;lastMove=null;moveEvaluations.pop();analysisToken++;render();$("message").textContent="Move undone.";$("grade").textContent="Waiting";$("bestMove").textContent="—";$("candidates").innerHTML='<div class="muted">Analyze the position to see suggestions.</div>';analyzePosition();}};
+window.chessCoachShowArrow=i=>{selectedArrow=i;const a=currentArrows[i];if(a){$("message").textContent="Suggested move: "+a.uci.slice(0,2)+" → "+a.uci.slice(2,4)+" · Evaluation "+a.scoreLabel+" · Difference from best "+a.deltaLabel;drawArrows();}};
+$("undo").onclick=()=>{const m=game.undo();if(m){selected=null;lastMove=null;moveEvaluations.pop();currentArrows=[];analysisToken++;render();$("message").textContent="Move undone.";$("grade").textContent="Waiting";$("bestMove").textContent="—";$("candidates").innerHTML='<div class="muted">Analyze the position to see suggestions.</div>';analyzePosition();}};
 $("flip").onclick=()=>{flipped=!flipped;render()};
-$("reset").onclick=()=>{game.reset();selected=null;lastMove=null;moveEvaluations=[];analysisToken++;render();$("eval").textContent="—";$("grade").textContent="Waiting";$("bestMove").textContent="—";$("playedMove").textContent="—";$("loss").textContent="—";$("candidates").innerHTML='<div class="muted">Make a move to see engine suggestions.</div>';$("message").textContent="New game started."};
+$("reset").onclick=()=>{game.reset();selected=null;lastMove=null;moveEvaluations=[];analysisToken++;render();$("eval").textContent="—";updateCameraHud("Analyze position","Top moves appear here");$("grade").textContent="Waiting";$("bestMove").textContent="—";$("playedMove").textContent="—";$("loss").textContent="—";$("evalChange").textContent="—";currentArrows=[];$("candidates").innerHTML='<div class="muted">Make a move to see engine suggestions.</div>';$("message").textContent="New game started."};
 $("analyze").onclick=analyzePosition;
-async function analyzePosition(){if(!engineReady)return;$("grade").textContent="Analyzing…";const r=await runEngine(game.fen(),11);if(!r)return;const p=parseInfo(r.lines).at(-1);if(p){setEval(p.type==="mate"?(p.score>0?10000:-10000):p.score);$("depth").textContent="Depth "+p.depth;}const pv=parseInfo(r.lines).slice(-3).reverse();$("bestMove").textContent=r.best&&r.best!=="(none)"?uciToSan(game.fen(),r.best):"—";$("candidates").innerHTML=pv.map(x=>`<div class="candidate"><b>${uciToSan(game.fen(),x.pv)}</b><span>${x.type==="mate"?"M"+x.score:(x.score/100).toFixed(2)}</span></div>`).join("")||'<div class="muted">No lines available.</div>';$("grade").textContent="Position analyzed";}
+async function analyzePosition(){
+ if(!engineReady)return;$("grade").textContent="Analyzing…";
+ const fen=game.fen(),r=await runEngine(fen,12);if(!r)return;
+ const infos=parseInfo(r.lines),top=infos[0];
+ if(top){setEval(scoreWhite(top,fen));$("depth").textContent="Depth "+top.depth;}
+ currentArrows=buildArrows(infos,fen);drawArrows();
+ $("bestMove").textContent=r.best&&r.best!=="(none)"?uciToSan(fen,r.best):"—";
+ $("candidates").innerHTML=infos.slice(0,3).map((x,i)=>`<div class="candidate ${i===0?"active":""}"><button type="button" onclick="window.chessCoachShowArrow(${i})"><b>${i+1}. ${uciToSan(fen,x.pv)}</b><small class="move-grade">${x.pv.slice(0,2)} → ${x.pv.slice(2,4)}</small></button><span class="move-score"><b>${formatScore(x,fen)}</b><small class="move-grade">${currentArrows[i]?.deltaLabel||""}</small></span></div>`).join("")||'<div class="muted">No lines available.</div>';
+ updateCameraHud(infos[0]?uciToSan(fen,infos[0].pv)+"  "+infos[0].pv.slice(0,2)+" → "+infos[0].pv.slice(2,4):"—",infos.slice(1,3).map((x,i)=>(i+2)+". "+uciToSan(fen,x.pv)+" "+formatScore(x,fen)).join("  ·  "));
+ $("grade").textContent="Position analyzed";$("message").textContent="Top 3 engine moves are drawn as arrows on the digital board. The camera HUD shows the evaluation and move guidance; physical-square alignment requires board calibration.";
+}
 $("startCam").onclick=async()=>{
- try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:$("camFacing").value},audio:false});$("video").srcObject=stream;$("camPlaceholder").hidden=true;$("startCam").disabled=true;$("stopCam").disabled=false;$("calibrate").disabled=false;$("message").textContent="Camera active. Select the four corners of the physical board to calibrate.";}
+ try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:$("camFacing").value},audio:false});$("video").srcObject=stream;$("camPlaceholder").hidden=true;$("guide").hidden=false;$("startCam").disabled=true;$("stopCam").disabled=false;$("message").textContent="Camera active. Keep the full board inside the dashed guide.";}
  catch(e){$("message").textContent="Camera error: "+e.message+". Use HTTPS and allow camera permission.";}
 };
-$("stopCam").onclick=()=>{if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$("video").srcObject=null;$("camPlaceholder").hidden=false;$("startCam").disabled=false;$("stopCam").disabled=true;$("calibrate").disabled=true;detecting=false;clearTimeout(visionTimer);$("autoDetect").disabled=true;$("autoDetect").textContent="Start auto-detection"};
-
-function waitForCv(){
- const check=()=>{if(window.cv&&window.cv.Mat){cvReady=true;$("visionStatus").textContent="Computer vision library ready. Start camera and calibrate the board.";return;}setTimeout(check,500)};
- check();
-}
-function drawOverlay(){
- if(!video.videoWidth)return;
- const w=video.videoWidth,h=video.videoHeight;
- if(overlay.width!==w||overlay.height!==h){overlay.width=w;overlay.height=h;}
- overlayCtx.clearRect(0,0,w,h);
- if(corners.length){
-  overlayCtx.lineWidth=Math.max(3,w/350);overlayCtx.strokeStyle="#f2c66d";overlayCtx.fillStyle="#f2c66d";
-  overlayCtx.beginPath();corners.forEach((q,i)=>i?overlayCtx.lineTo(q.x,q.y):overlayCtx.moveTo(q.x,q.y));
-  if(corners.length===4)overlayCtx.closePath();overlayCtx.stroke();
-  corners.forEach((q,i)=>{overlayCtx.beginPath();overlayCtx.arc(q.x,q.y,Math.max(7,w/100),0,Math.PI*2);overlayCtx.fill();overlayCtx.fillStyle="#172438";overlayCtx.font=`bold ${Math.max(13,w/45)}px sans-serif`;overlayCtx.fillText(String(i+1),q.x-4,q.y+5);overlayCtx.fillStyle="#f2c66d";});
- }
- requestAnimationFrame(drawOverlay);
-}
-overlay.addEventListener("click",e=>{
- if(!calibrationMode||!video.videoWidth)return;
- const r=overlay.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*overlay.width,y=(e.clientY-r.top)/r.height*overlay.height;
- corners.push({x,y});
- $("visionStatus").textContent=`Corner ${corners.length}/4 selected. ${["Top-left","Top-right","Bottom-right","Bottom-left"][corners.length-1]}.`;
- if(corners.length===4){calibrationMode=false;makeWarp();$("calibrate").textContent="Recalibrate corners";}
-});
-function makeWarp(){
- if(!cvReady||corners.length!==4)return;
- try{
-  const src=cv.matFromArray(4,1,cv.CV_32FC2,corners.flatMap(q=>[q.x,q.y]));
-  const dst=cv.matFromArray(4,1,cv.CV_32FC2,[0,0,800,0,800,800,0,800]);
-  const M=cv.getPerspectiveTransform(src,dst);warpCanvas=document.createElement("canvas");warpCanvas.width=800;warpCanvas.height=800;
-  const frame=cv.imread(overlay);const warped=new cv.Mat();cv.warpPerspective(frame,warped,M,new cv.Size(800,800));
-  cv.imshow(warpCanvas,warped);baseline=readSquares(warpCanvas);frame.delete();warped.delete();src.delete();dst.delete();M.delete();
-  $("autoDetect").disabled=false;$("resetCalibration").disabled=false;
-  $("visionStatus").textContent="Calibration complete. Align the digital board with the physical position, then start auto-detection.";
- }catch(err){$("visionStatus").textContent="Calibration failed: "+err.message;}
-}
-function getWarp(){
- if(!cvReady||corners.length!==4)return null;
- const src=cv.matFromArray(4,1,cv.CV_32FC2,corners.flatMap(q=>[q.x,q.y]));
- const dst=cv.matFromArray(4,1,cv.CV_32FC2,[0,0,800,0,800,800,0,800]);
- const M=cv.getPerspectiveTransform(src,dst),frame=cv.imread(overlay),warped=new cv.Mat();
- cv.warpPerspective(frame,warped,M,new cv.Size(800,800));const c=document.createElement("canvas");c.width=800;c.height=800;cv.imshow(c,warped);
- src.delete();dst.delete();M.delete();frame.delete();warped.delete();return c;
-}
-function readSquares(c){
- const ctx=c.getContext("2d"),im=ctx.getImageData(0,0,800,800).data,out=[];
- for(let r=0;r<8;r++)for(let col=0;col<8;col++){
-  let sum=0,n=0;const x0=col*100+22,y0=r*100+22;
-  for(let y=y0;y<y0+56;y+=3)for(let x=x0;x<x0+56;x+=3){const k=(y*800+x)*4;sum+=(im[k]*.299+im[k+1]*.587+im[k+2]*.114);n++;}
-  out.push(sum/n);
- }
- return out;
-}
-function squareChanges(a,b){return a.map((v,i)=>Math.abs(v-b[i])).map((d,i)=>d>17?i:-1).filter(i=>i>=0);}
-function idxToSquare(i){return "abcdefgh"[i%8]+(8-Math.floor(i/8));}
-function inferDetectedMove(changed){
- const names=changed.map(idxToSquare),legal=game.moves({verbose:true});
- const matches=legal.filter(m=>names.includes(m.from)&&names.includes(m.to));
- if(matches.length===1)return matches[0];
- // Castling moves four affected squares; from/to remain part of changed list.
- if(matches.length>1){const castles=matches.filter(m=>m.flags.includes("k")||m.flags.includes("q"));if(castles.length===1)return castles[0];}
- return null;
-}
-async function visionTick(){
- if(!detecting)return;
- const c=getWarp();
- if(c){
-  const now=readSquares(c),changed=baseline?squareChanges(baseline,now):[];
-  const key=changed.join(",");
-  if(changed.length>=2&&changed.length<=4&&key===lastChangedKey)stableFrames++;else stableFrames=0;
-  lastChangedKey=key;
-  if(stableFrames>=2&&Date.now()-lastAcceptedAt>1800){
-   const move=inferDetectedMove(changed);
-   if(move){
-    const before=game.fen(),played=game.move({from:move.from,to:move.to,promotion:"q"});
-    if(played){lastMove=played;selected=null;baseline=now;stableFrames=0;lastAcceptedAt=Date.now();render();$("playedMove").textContent=played.san;$("grade").textContent="Analyzing…";$("visionStatus").textContent=`Detected ${played.san} from camera. Analyzing…`;analyzeMove(before,played);}
-   }else if(changed.length>=2){$("visionStatus").textContent="Board changed, but the move could not be matched. Check camera alignment and digital position, then recalibrate.";}
-  }
-  // Baseline advances only after a recognized move; transient hand occlusion is ignored.
- }
- visionTimer=setTimeout(visionTick,650);
-}
-$("calibrate").onclick=()=>{
- if(!video.videoWidth){$("visionStatus").textContent="Start the camera first.";return;}
- corners=[];calibrationMode=true;$("visionStatus").textContent="Tap the four outer board corners in order: top-left, top-right, bottom-right, bottom-left. Make sure all 64 squares are inside.";
-};
-$("autoDetect").onclick=()=>{
- if(!corners.length||!baseline){$("visionStatus").textContent="Calibrate the board first.";return;}
- detecting=!detecting;$("autoDetect").textContent=detecting?"Stop auto-detection":"Start auto-detection";
- if(detecting){stableFrames=0;lastChangedKey="";$("visionStatus").textContent="Automatic detection running. Make one move and keep hands clear until it is detected.";visionTick();}
- else{clearTimeout(visionTimer);$("visionStatus").textContent="Automatic detection paused.";}
-};
-$("resetCalibration").onclick=()=>{detecting=false;clearTimeout(visionTimer);corners=[];baseline=null;calibrationMode=false;$("autoDetect").disabled=true;$("autoDetect").textContent="Start auto-detection";$("resetCalibration").disabled=true;$("calibrate").textContent="Calibrate board corners";$("visionStatus").textContent="Calibration reset. Select the four board corners again.";};
-
-render();initEngine();waitForCv();drawOverlay();
+$("stopCam").onclick=()=>{if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$("video").srcObject=null;$("camPlaceholder").hidden=false;$("guide").hidden=true;$("startCam").disabled=false;$("stopCam").disabled=true};
+render();initEngine();
 })();
 </script>
 </body></html>
