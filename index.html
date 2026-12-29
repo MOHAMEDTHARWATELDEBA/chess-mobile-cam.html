@@ -20,7 +20,7 @@ main{max-width:1200px;margin:auto;padding:18px;display:grid;grid-template-column
 .controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}.btn,select,input{border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:10px 13px;border-radius:9px;font:inherit}.btn{cursor:pointer}.btn.primary{background:var(--accent);color:#1b2431;border-color:var(--accent);font-weight:750}.btn:disabled{opacity:.45;cursor:not-allowed}
 h2{font-size:17px;margin:0 0 12px}.muted{color:var(--muted)}.row{display:flex;justify-content:space-between;align-items:center;gap:10px}.evalbox{display:flex;align-items:center;gap:12px}.eval{font-size:30px;font-weight:800;min-width:78px}.bar{height:12px;background:#111827;border-radius:20px;overflow:hidden;flex:1;border:1px solid #3a4b63}.bar>div{height:100%;background:#f0f2f5;width:50%;transition:width .3s}
 .pill{font-size:12px;padding:4px 9px;border-radius:99px;background:#26364c;color:#dce8f7}.grade{font-weight:800;color:var(--accent);font-size:19px}.move-list{max-height:230px;overflow:auto;border:1px solid var(--line);border-radius:10px}.move-row{display:grid;grid-template-columns:42px 1fr 1fr 70px;gap:8px;padding:8px 10px;border-bottom:1px solid #2c3a50;font-variant-numeric:tabular-nums}.move-row:last-child{border:0}.move-row.active{background:#31425b}.move-row span:last-child{text-align:right}
-.camera{width:100%;aspect-ratio:16/9;background:#080d16;border-radius:10px;overflow:hidden;position:relative}.camera video{width:100%;height:100%;object-fit:cover}.camera .placeholder{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--muted);padding:20px}.camera .guide{position:absolute;inset:12% 13%;border:2px dashed #f2c66d;border-radius:8px;pointer-events:none;box-shadow:0 0 0 999px #0002}
+.camera{width:100%;aspect-ratio:16/9;background:#080d16;border-radius:10px;overflow:hidden;position:relative}.camera video{width:100%;height:100%;object-fit:contain;background:#05080e}.camera canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:auto}.camera .placeholder{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--muted);padding:20px}
 .note{font-size:12px;color:var(--muted);margin-top:9px}.status{padding:10px 12px;background:#101b2b;border:1px solid var(--line);border-radius:9px;color:#c9d8e9;margin-top:10px;min-height:42px}
 .candidates{display:grid;gap:8px}.candidate{display:flex;justify-content:space-between;background:#202f46;padding:9px 11px;border-radius:8px}.candidate b{color:var(--accent)}
 footer{text-align:center;color:var(--muted);font-size:12px;padding:12px 18px 24px}
@@ -42,9 +42,11 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px 18px 24p
 <section style="display:grid;gap:18px;align-content:start">
   <section class="panel">
     <h2>Live camera</h2>
-    <div class="camera"><video id="video" autoplay playsinline muted></video><div class="placeholder" id="camPlaceholder">Camera is off<br><small>Start camera and position the phone at an angle facing the board.</small></div><div class="guide" id="guide" hidden></div></div>
+    <div class="camera" id="cameraStage"><video id="video" autoplay playsinline muted></video><canvas id="overlay"></canvas><div class="placeholder" id="camPlaceholder">Camera is off<br><small>Start camera and position the phone so the whole board is visible.</small></div></div>
     <div class="controls"><button class="btn primary" id="startCam">Start camera</button><button class="btn" id="stopCam" disabled>Stop camera</button><select id="camFacing" aria-label="Camera"><option value="environment">Back camera</option><option value="user">Front camera</option></select></div>
-    <p class="note">Camera access requires HTTPS (GitHub Pages is supported) and permission. The guide is a framing aid, not automatic piece recognition. Angled views need perspective correction and a trained piece detector for reliable automatic move recognition.</p>
+    <div class="controls"><button class="btn" id="calibrate" disabled>Calibrate board corners</button><button class="btn" id="autoDetect" disabled>Start auto-detection</button><button class="btn" id="resetCalibration" disabled>Reset calibration</button></div>
+    <div class="status" id="visionStatus">Start the camera, then calibrate the four outer corners of the physical board in this order: top-left, top-right, bottom-right, bottom-left.</div>
+    <p class="note">After calibration, the page rectifies the angled view and detects changed squares. Keep the camera fixed and use steady lighting. The board must match the digital board position; start with the standard initial position. Detection is experimental and can be affected by hands, glare, shadows and piece designs.</p>
   </section>
   <section class="panel">
     <h2>Position evaluation</h2>
@@ -63,12 +65,15 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px 18px 24p
 </main>
 <footer>Chess AI Coach · Runs in your browser. Engine is downloaded from a public CDN; no account or backend required.</footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<script async src="https://docs.opencv.org/4.x/opencv.js"></script>
 <script>
 (() => {
 "use strict";
 const $=id=>document.getElementById(id), game=new Chess();
 const glyph={wp:"♙",wn:"♘",wb:"♗",wr:"♖",wq:"♕",wk:"♔",bp:"♟",bn:"♞",bb:"♝",br:"♜",bq:"♛",bk:"♚"};
 let selected=null,flipped=false,engine=null,engineReady=false,stream=null,lastMove=null,analysisToken=0,lastAnalysis=null,moveEvaluations=[];
+let cvReady=false,calibrationMode=false,corners=[],warpCanvas=null,baseline=null,detecting=false,visionTimer=null,stableFrames=0,lastChangedKey="",lastAcceptedAt=0;
+const overlay=$("overlay"), video=$("video"), overlayCtx=overlay.getContext("2d");
 const files="abcdefgh";
 function squareName(r,c){return files[c]+(8-r)}
 function render(){
@@ -186,11 +191,106 @@ $("reset").onclick=()=>{game.reset();selected=null;lastMove=null;moveEvaluations
 $("analyze").onclick=analyzePosition;
 async function analyzePosition(){if(!engineReady)return;$("grade").textContent="Analyzing…";const r=await runEngine(game.fen(),11);if(!r)return;const p=parseInfo(r.lines).at(-1);if(p){setEval(p.type==="mate"?(p.score>0?10000:-10000):p.score);$("depth").textContent="Depth "+p.depth;}const pv=parseInfo(r.lines).slice(-3).reverse();$("bestMove").textContent=r.best&&r.best!=="(none)"?uciToSan(game.fen(),r.best):"—";$("candidates").innerHTML=pv.map(x=>`<div class="candidate"><b>${uciToSan(game.fen(),x.pv)}</b><span>${x.type==="mate"?"M"+x.score:(x.score/100).toFixed(2)}</span></div>`).join("")||'<div class="muted">No lines available.</div>';$("grade").textContent="Position analyzed";}
 $("startCam").onclick=async()=>{
- try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:$("camFacing").value},audio:false});$("video").srcObject=stream;$("camPlaceholder").hidden=true;$("guide").hidden=false;$("startCam").disabled=true;$("stopCam").disabled=false;$("message").textContent="Camera active. Keep the full board inside the dashed guide.";}
+ try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:$("camFacing").value},audio:false});$("video").srcObject=stream;$("camPlaceholder").hidden=true;$("startCam").disabled=true;$("stopCam").disabled=false;$("calibrate").disabled=false;$("message").textContent="Camera active. Select the four corners of the physical board to calibrate.";}
  catch(e){$("message").textContent="Camera error: "+e.message+". Use HTTPS and allow camera permission.";}
 };
-$("stopCam").onclick=()=>{if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$("video").srcObject=null;$("camPlaceholder").hidden=false;$("guide").hidden=true;$("startCam").disabled=false;$("stopCam").disabled=true};
-render();initEngine();
+$("stopCam").onclick=()=>{if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$("video").srcObject=null;$("camPlaceholder").hidden=false;$("startCam").disabled=false;$("stopCam").disabled=true;$("calibrate").disabled=true;detecting=false;clearTimeout(visionTimer);$("autoDetect").disabled=true;$("autoDetect").textContent="Start auto-detection"};
+
+function waitForCv(){
+ const check=()=>{if(window.cv&&window.cv.Mat){cvReady=true;$("visionStatus").textContent="Computer vision library ready. Start camera and calibrate the board.";return;}setTimeout(check,500)};
+ check();
+}
+function drawOverlay(){
+ if(!video.videoWidth)return;
+ const w=video.videoWidth,h=video.videoHeight;
+ if(overlay.width!==w||overlay.height!==h){overlay.width=w;overlay.height=h;}
+ overlayCtx.clearRect(0,0,w,h);
+ if(corners.length){
+  overlayCtx.lineWidth=Math.max(3,w/350);overlayCtx.strokeStyle="#f2c66d";overlayCtx.fillStyle="#f2c66d";
+  overlayCtx.beginPath();corners.forEach((q,i)=>i?overlayCtx.lineTo(q.x,q.y):overlayCtx.moveTo(q.x,q.y));
+  if(corners.length===4)overlayCtx.closePath();overlayCtx.stroke();
+  corners.forEach((q,i)=>{overlayCtx.beginPath();overlayCtx.arc(q.x,q.y,Math.max(7,w/100),0,Math.PI*2);overlayCtx.fill();overlayCtx.fillStyle="#172438";overlayCtx.font=`bold ${Math.max(13,w/45)}px sans-serif`;overlayCtx.fillText(String(i+1),q.x-4,q.y+5);overlayCtx.fillStyle="#f2c66d";});
+ }
+ requestAnimationFrame(drawOverlay);
+}
+overlay.addEventListener("click",e=>{
+ if(!calibrationMode||!video.videoWidth)return;
+ const r=overlay.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*overlay.width,y=(e.clientY-r.top)/r.height*overlay.height;
+ corners.push({x,y});
+ $("visionStatus").textContent=`Corner ${corners.length}/4 selected. ${["Top-left","Top-right","Bottom-right","Bottom-left"][corners.length-1]}.`;
+ if(corners.length===4){calibrationMode=false;makeWarp();$("calibrate").textContent="Recalibrate corners";}
+});
+function makeWarp(){
+ if(!cvReady||corners.length!==4)return;
+ try{
+  const src=cv.matFromArray(4,1,cv.CV_32FC2,corners.flatMap(q=>[q.x,q.y]));
+  const dst=cv.matFromArray(4,1,cv.CV_32FC2,[0,0,800,0,800,800,0,800]);
+  const M=cv.getPerspectiveTransform(src,dst);warpCanvas=document.createElement("canvas");warpCanvas.width=800;warpCanvas.height=800;
+  const frame=cv.imread(overlay);const warped=new cv.Mat();cv.warpPerspective(frame,warped,M,new cv.Size(800,800));
+  cv.imshow(warpCanvas,warped);baseline=readSquares(warpCanvas);frame.delete();warped.delete();src.delete();dst.delete();M.delete();
+  $("autoDetect").disabled=false;$("resetCalibration").disabled=false;
+  $("visionStatus").textContent="Calibration complete. Align the digital board with the physical position, then start auto-detection.";
+ }catch(err){$("visionStatus").textContent="Calibration failed: "+err.message;}
+}
+function getWarp(){
+ if(!cvReady||corners.length!==4)return null;
+ const src=cv.matFromArray(4,1,cv.CV_32FC2,corners.flatMap(q=>[q.x,q.y]));
+ const dst=cv.matFromArray(4,1,cv.CV_32FC2,[0,0,800,0,800,800,0,800]);
+ const M=cv.getPerspectiveTransform(src,dst),frame=cv.imread(overlay),warped=new cv.Mat();
+ cv.warpPerspective(frame,warped,M,new cv.Size(800,800));const c=document.createElement("canvas");c.width=800;c.height=800;cv.imshow(c,warped);
+ src.delete();dst.delete();M.delete();frame.delete();warped.delete();return c;
+}
+function readSquares(c){
+ const ctx=c.getContext("2d"),im=ctx.getImageData(0,0,800,800).data,out=[];
+ for(let r=0;r<8;r++)for(let col=0;col<8;col++){
+  let sum=0,n=0;const x0=col*100+22,y0=r*100+22;
+  for(let y=y0;y<y0+56;y+=3)for(let x=x0;x<x0+56;x+=3){const k=(y*800+x)*4;sum+=(im[k]*.299+im[k+1]*.587+im[k+2]*.114);n++;}
+  out.push(sum/n);
+ }
+ return out;
+}
+function squareChanges(a,b){return a.map((v,i)=>Math.abs(v-b[i])).map((d,i)=>d>17?i:-1).filter(i=>i>=0);}
+function idxToSquare(i){return "abcdefgh"[i%8]+(8-Math.floor(i/8));}
+function inferDetectedMove(changed){
+ const names=changed.map(idxToSquare),legal=game.moves({verbose:true});
+ const matches=legal.filter(m=>names.includes(m.from)&&names.includes(m.to));
+ if(matches.length===1)return matches[0];
+ // Castling moves four affected squares; from/to remain part of changed list.
+ if(matches.length>1){const castles=matches.filter(m=>m.flags.includes("k")||m.flags.includes("q"));if(castles.length===1)return castles[0];}
+ return null;
+}
+async function visionTick(){
+ if(!detecting)return;
+ const c=getWarp();
+ if(c){
+  const now=readSquares(c),changed=baseline?squareChanges(baseline,now):[];
+  const key=changed.join(",");
+  if(changed.length>=2&&changed.length<=4&&key===lastChangedKey)stableFrames++;else stableFrames=0;
+  lastChangedKey=key;
+  if(stableFrames>=2&&Date.now()-lastAcceptedAt>1800){
+   const move=inferDetectedMove(changed);
+   if(move){
+    const before=game.fen(),played=game.move({from:move.from,to:move.to,promotion:"q"});
+    if(played){lastMove=played;selected=null;baseline=now;stableFrames=0;lastAcceptedAt=Date.now();render();$("playedMove").textContent=played.san;$("grade").textContent="Analyzing…";$("visionStatus").textContent=`Detected ${played.san} from camera. Analyzing…`;analyzeMove(before,played);}
+   }else if(changed.length>=2){$("visionStatus").textContent="Board changed, but the move could not be matched. Check camera alignment and digital position, then recalibrate.";}
+  }
+  // Baseline advances only after a recognized move; transient hand occlusion is ignored.
+ }
+ visionTimer=setTimeout(visionTick,650);
+}
+$("calibrate").onclick=()=>{
+ if(!video.videoWidth){$("visionStatus").textContent="Start the camera first.";return;}
+ corners=[];calibrationMode=true;$("visionStatus").textContent="Tap the four outer board corners in order: top-left, top-right, bottom-right, bottom-left. Make sure all 64 squares are inside.";
+};
+$("autoDetect").onclick=()=>{
+ if(!corners.length||!baseline){$("visionStatus").textContent="Calibrate the board first.";return;}
+ detecting=!detecting;$("autoDetect").textContent=detecting?"Stop auto-detection":"Start auto-detection";
+ if(detecting){stableFrames=0;lastChangedKey="";$("visionStatus").textContent="Automatic detection running. Make one move and keep hands clear until it is detected.";visionTick();}
+ else{clearTimeout(visionTimer);$("visionStatus").textContent="Automatic detection paused.";}
+};
+$("resetCalibration").onclick=()=>{detecting=false;clearTimeout(visionTimer);corners=[];baseline=null;calibrationMode=false;$("autoDetect").disabled=true;$("autoDetect").textContent="Start auto-detection";$("resetCalibration").disabled=true;$("calibrate").textContent="Calibrate board corners";$("visionStatus").textContent="Calibration reset. Select the four board corners again.";};
+
+render();initEngine();waitForCv();drawOverlay();
 })();
 </script>
 </body></html>
