@@ -25,43 +25,67 @@ h2{font-size:17px;margin:0 0 12px}.muted{color:var(--muted)}.row{display:flex;ju
 .candidates{display:grid;gap:8px}.candidate{display:flex;justify-content:space-between;background:#202f46;padding:9px 11px;border-radius:8px}.candidate b{color:var(--accent)}
 footer{text-align:center;color:var(--muted);font-size:12px;padding:12px 18px 24px}
 @media(max-width:850px){main{grid-template-columns:1fr;padding:12px}.panel{padding:12px}header{padding:14px}.sq{font-size:clamp(27px,8vw,54px)}}
+
+/* Camera-first layout */
+body.camera-only{background:#070b12;color:#f4f7fb;min-height:100vh;overflow-x:hidden}
+.appbar{height:54px;padding:0 18px;display:flex;align-items:center;justify-content:space-between;background:#0c1420;border-bottom:1px solid #26364b}
+.appbar .brand{font-weight:850;letter-spacing:.4px}.appbar .brand span{color:#f2c66d}.engine-pill{font-size:11px;color:#b8c8dc;background:#17263a;border:1px solid #30445f;border-radius:30px;padding:6px 10px}
+.camera-layout{width:100%;max-width:1100px;margin:0 auto;padding:12px;display:block}
+.camera-panel{width:100%;background:#0d1725;border:1px solid #26364b;border-radius:16px;padding:12px;box-shadow:0 15px 45px #0008}
+.camera-stage{position:relative;width:100%;height:min(70vh,760px);min-height:340px;background:#02050a;border-radius:12px;overflow:hidden;touch-action:manipulation}
+.camera-stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#02050a}
+.camera-arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5;overflow:visible}
+.camera-hud-top,.camera-hud-bottom{position:absolute;z-index:7;background:#07111ddd;border:1px solid #ffffff35;border-radius:12px;padding:9px 13px;box-shadow:0 4px 18px #0008;backdrop-filter:blur(7px);pointer-events:none}
+.camera-hud-top{top:12px;left:12px;display:flex;align-items:center;gap:16px}.camera-hud-top small,.best-block small{display:block;color:#aebfd3;font-size:10px;letter-spacing:.8px}.camera-hud-top strong{display:block;font-size:25px;color:#f2c66d;line-height:1.2}.turn-tag{font-size:11px;color:#dce8f7;background:#24364c;border-radius:20px;padding:6px 9px}
+.camera-hud-bottom{left:12px;right:12px;bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:12px}.best-block strong{display:block;color:#39e99b;font-size:22px}.best-block span{display:block;font-size:11px;color:#c2d0e1}.alternatives{font-size:12px;color:#d6e3f3;text-align:right;max-width:48%;line-height:1.7}
+.camera-placeholder{position:absolute;inset:0;z-index:3;display:grid;place-content:center;text-align:center;padding:20px;color:#d6e3f3;font-size:18px;line-height:2;background:#080e18}.camera-placeholder small{font-size:12px;color:#9aabc2}.camera-placeholder[hidden]{display:none}
+.camera-status{position:absolute;z-index:8;top:82px;left:12px;max-width:min(520px,calc(100% - 24px));padding:8px 11px;background:#07111dcc;border:1px solid #ffffff2c;border-radius:9px;color:#e3edf8;font-size:12px;pointer-events:none}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.action{border:1px solid #344963;background:#1a2a40;color:#edf4fc;padding:10px 14px;border-radius:9px;font:600 13px system-ui;cursor:pointer}.action.primary{background:#f2c66d;border-color:#f2c66d;color:#172131}.action.danger{border-color:#75424a;color:#ffc3c7}.action:disabled{opacity:.4;cursor:not-allowed}.toolbar select{padding:9px 12px;border-radius:9px;background:#1a2a40;color:#edf4fc;border:1px solid #344963}.bottom-hint{font-size:11px;color:#93a7bf;padding:10px 3px 0;line-height:1.6}.engine-data{display:none!important}
+.cal-point{fill:#ffdf82;stroke:#07111d;stroke-width:3}.cal-number{font:800 34px system-ui;fill:#07111d;paint-order:stroke;stroke:#ffdf82;stroke-width:8px;stroke-linejoin:round}
+.cam-arrow-label{font:800 28px system-ui;fill:white;paint-order:stroke;stroke:#07111d;stroke-width:7px;stroke-linejoin:round}
+@media(max-width:650px){.camera-layout{padding:6px}.camera-panel{padding:6px;border-radius:10px}.camera-stage{height:calc(100dvh - 174px);min-height:330px}.camera-hud-top{top:7px;left:7px;padding:7px 9px}.camera-hud-top strong{font-size:20px}.camera-hud-bottom{left:7px;right:7px;bottom:7px;padding:7px 9px}.best-block strong{font-size:18px}.alternatives{font-size:10px}.camera-status{top:68px;left:7px;font-size:10px}.action{padding:9px 10px;font-size:12px}.bottom-hint{font-size:10px}}
+
 </style>
 </head>
-<body>
-<header><div><div class="brand">♞ CHESS <span>AI COACH</span></div><div class="sub">Live training · Camera + engine analysis</div></div><div class="pill" id="engineState">Engine loading…</div></header>
-<main>
-<section class="panel">
-  <div class="row" style="margin-bottom:12px"><h2>Chess board</h2><span class="pill" id="turn">White to move</span></div>
-  <div class="board-wrap"><div class="board" id="board" aria-label="Interactive chessboard"></div><svg class="board-overlay" id="boardOverlay" viewBox="0 0 800 800" preserveAspectRatio="none" aria-hidden="true"><defs><marker id="arrGreen" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#36e39a"/></marker><marker id="arrBlue" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#54b7ff"/></marker><marker id="arrOrange" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#ffb454"/></marker></defs><g id="arrowLayer"></g></svg></div>
-  <div class="controls">
-    <button class="btn primary" id="undo">Undo</button><button class="btn" id="flip">Flip board</button><button class="btn" id="reset">New game</button><button class="btn" id="analyze">Analyze position</button>
-  </div>
-  <div class="status" id="message">Select a piece, then select its destination. Moves are analyzed automatically.</div>
-  <p class="note">Board supports legal moves, captures, castling and promotion. For a physical board, use the camera panel and mirror each move on this digital board in this first release.</p>
-</section>
-<section style="display:grid;gap:18px;align-content:start">
-  <section class="panel">
-    <h2>Live camera</h2>
-    <div class="camera"><video id="video" autoplay playsinline muted></video><div class="camera-hud" id="cameraHud"><div class="camera-hud-top"><span class="hud-eval" id="camEval">—</span><span class="hud-label">LIVE EVALUATION</span></div><div class="camera-hud-bottom"><div><div class="hud-label">BEST MOVE</div><div class="hud-move" id="camBest">Analyze position</div></div><div class="hud-arrow">➜</div><div class="hud-candidates" id="camAlternatives">Top moves appear here</div></div></div><div class="placeholder" id="camPlaceholder">Camera is off<br><small>Start camera and position the phone at an angle facing the board.</small></div><div class="guide" id="guide" hidden></div></div>
-    <div class="controls"><button class="btn primary" id="startCam">Start camera</button><button class="btn" id="stopCam" disabled>Stop camera</button><select id="camFacing" aria-label="Camera"><option value="environment">Back camera</option><option value="user">Front camera</option></select></div>
-    <p class="note">Camera access requires HTTPS (GitHub Pages is supported) and permission. Camera preview only in this build; play moves on the digital board. The arrows and evaluation are drawn on the digital board, not yet recognized from physical pieces.</p>
+<body class="camera-only">
+<div class="appbar"><div class="brand">♞ CHESS <span>AI COACH</span></div><div class="engine-pill" id="engineState">Engine loading…</div></div>
+<main class="camera-layout">
+  <section class="camera-panel">
+    <div class="camera-stage" id="cameraStage">
+      <video id="video" autoplay playsinline muted></video>
+      <svg class="camera-arrows" id="cameraArrows" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <marker id="camArrGreen" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#32ef9a"/></marker>
+          <marker id="camArrBlue" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#54b7ff"/></marker>
+          <marker id="camArrOrange" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#ffb454"/></marker>
+        </defs><g id="cameraArrowLayer"></g><g id="calibrationLayer"></g>
+      </svg>
+      <div class="camera-hud-top"><div><small>POSITION EVALUATION</small><strong id="camEval">—</strong></div><div class="turn-tag" id="turn">White to move</div></div>
+      <div class="camera-hud-bottom">
+        <div class="best-block"><small>BEST MOVE</small><strong id="camBest">—</strong><span id="camBestScore">Waiting for analysis</span></div>
+        <div class="alternatives" id="camAlternatives">2nd and 3rd options will appear here</div>
+      </div>
+      <div class="camera-placeholder" id="camPlaceholder">شغّل الكاميرا ووجّهها ناحية رقعة الشطرنج<br><small>خلي الرقعة كاملة ظاهرة وبإضاءة واضحة</small></div>
+      <div class="camera-status" id="message">ابدأ بتشغيل الكاميرا، ثم اضغط «تحديد الرقعة» وحدد أركان الرقعة بالترتيب.</div>
+    </div>
+    <div class="toolbar">
+      <button class="action primary" id="startCam">تشغيل الكاميرا</button>
+      <button class="action" id="stopCam" disabled>إيقاف</button>
+      <button class="action" id="calibrate" disabled>تحديد الرقعة</button>
+      <button class="action" id="analyze">تحليل الوضع</button>
+      <select id="camFacing" aria-label="Camera"><option value="environment">الكاميرا الخلفية</option><option value="user">الأمامية</option></select>
+      <button class="action danger" id="reset">لعبة جديدة</button>
+    </div>
+    <div class="bottom-hint">بعد تحديد الأركان: اضغط مربع القطعة ثم مربع الوصول على صورة الكاميرا لتسجيل نقلتك. الأسهم تعرض أفضل 3 نقلات مباشرة على الرقعة.</div>
   </section>
-  <section class="panel">
-    <h2>Position evaluation</h2>
-    <div class="evalbox"><div class="eval" id="eval">—</div><div class="bar"><div id="barFill"></div></div><span class="pill" id="depth">Depth —</span></div><div class="eval-meter" title="Evaluation from Black advantage (left) to White advantage (right)"><div class="center"></div><div class="needle" id="evalNeedle"></div></div><div class="eval-meter-labels"><span>Black +</span><span>Equal</span><span>White +</span></div><div class="arrow-key"><span><i class="dot" style="background:#36e39a"></i>Best move</span><span><i class="dot" style="background:#54b7ff"></i>Alternative 2</span><span><i class="dot" style="background:#ffb454"></i>Alternative 3</span></div>
-    <div class="row" style="margin-top:12px"><span class="muted">Last move</span><span class="grade" id="grade">Waiting</span></div>
-    <div class="row" style="margin-top:7px"><span class="muted">Best move</span><b id="bestMove">—</b></div>
-    <div class="row" style="margin-top:7px"><span class="muted">Played move</span><b id="playedMove">—</b></div>
-    <div class="row" style="margin-top:7px"><span class="muted">Loss vs best</span><b id="loss">—</b></div><div class="row" style="margin-top:7px"><span class="muted">Evaluation change</span><b id="evalChange">—</b></div>
-    <h2 style="margin-top:17px">Top candidate moves</h2><div class="candidates" id="candidates"><div class="muted">Make a move to see engine suggestions.</div></div>
-  </section>
-  <section class="panel">
-    <div class="row"><h2>Move history</h2><span class="pill" id="moveCount">0 moves</span></div>
-    <div class="move-list" id="history"></div>
-  </section>
-</section>
 </main>
-<footer>Chess AI Coach · Runs in your browser. Engine is downloaded from a public CDN; no account or backend required.</footer>
+<!-- Internal chess state and compatibility targets; deliberately not displayed. -->
+<div class="engine-data" aria-hidden="true">
+ <div id="board"></div><div id="arrowLayer"></div><div id="history"></div><div id="candidates"></div>
+ <span id="eval">—</span><span id="barFill"></span><span id="evalNeedle"></span><span id="depth">Depth —</span>
+ <span id="grade">Waiting</span><span id="bestMove">—</span><span id="playedMove">—</span><span id="loss">—</span><span id="evalChange">—</span><span id="moveCount">0</span><span id="camFacingLabel"></span>
+ <button id="undo"></button><button id="flip"></button><div id="guide"></div>
+</div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
 <script>
 (() => {
@@ -69,6 +93,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px 18px 24p
 const $=id=>document.getElementById(id), game=new Chess();
 const glyph={wp:"♙",wn:"♘",wb:"♗",wr:"♖",wq:"♕",wk:"♔",bp:"♟",bn:"♞",bb:"♝",br:"♜",bq:"♛",bk:"♚"};
 let selected=null,flipped=false,engine=null,engineReady=false,stream=null,lastMove=null,analysisToken=0,lastAnalysis=null,moveEvaluations=[],currentArrows=[],selectedArrow=0;
+let boardCorners=[],calibrating=false,cameraSelectedSquare=null;
 const files="abcdefgh";
 function squareName(r,c){return files[c]+(8-r)}
 function render(){
@@ -115,20 +140,39 @@ function renderHistory(){
  el.scrollTop=el.scrollHeight;
 }
 function squareCenter(sq){let f=files.indexOf(sq[0]),rank=Number(sq[1])-1;if(flipped){f=7-f;rank=7-rank;}return {x:(f+.5)*100,y:(7-rank+.5)*100};}
+function boardPoint(u,v){
+ const [a,b,c,d]=boardCorners;if(boardCorners.length!==4)return null;
+ return {x:(1-u)*(1-v)*a.x+u*(1-v)*b.x+u*v*c.x+(1-u)*v*d.x,
+         y:(1-u)*(1-v)*a.y+u*(1-v)*b.y+u*v*c.y+(1-u)*v*d.y};
+}
+function squarePoint(sq){const file=files.indexOf(sq[0]),rank=Number(sq[1])-1;return boardPoint((file+.5)/8,1-(rank+.5)/8)}
 function drawArrows(){
- const layer=$("arrowLayer");if(!layer)return;layer.innerHTML="";
- const colors=["#36e39a","#54b7ff","#ffb454"],markers=["arrGreen","arrBlue","arrOrange"];
+ const layer=$("cameraArrowLayer");if(!layer)return;layer.innerHTML="";
+ if(boardCorners.length!==4)return;
+ const colors=["#32ef9a","#54b7ff","#ffb454"],markers=["camArrGreen","camArrBlue","camArrOrange"],ns="http://www.w3.org/2000/svg";
  currentArrows.slice(0,3).forEach((a,i)=>{
-  if(!a.uci||a.uci.length<4)return;
-  const from=squareCenter(a.uci.slice(0,2)),to=squareCenter(a.uci.slice(2,4));
+  if(!a.uci||a.uci.length<4)return;const from=squarePoint(a.uci.slice(0,2)),to=squarePoint(a.uci.slice(2,4));if(!from||!to)return;
   const dx=to.x-from.x,dy=to.y-from.y,len=Math.hypot(dx,dy)||1;
-  const x1=from.x+dx/len*13,y1=from.y+dy/len*13,x2=to.x-dx/len*18,y2=to.y-dy/len*18;
-  const ns="http://www.w3.org/2000/svg",line=document.createElementNS(ns,"line");
-  line.setAttribute("x1",x1*8);line.setAttribute("y1",y1*8);line.setAttribute("x2",x2*8);line.setAttribute("y2",y2*8);
-  line.setAttribute("stroke",colors[i]);line.setAttribute("stroke-width",i===0?13:10);line.setAttribute("stroke-linecap","round");line.setAttribute("marker-end",`url(#${markers[i]})`);line.setAttribute("opacity",i===0?".96":".82");layer.append(line);
-  const text=document.createElementNS(ns,"text");text.setAttribute("x",to.x*8);text.setAttribute("y",to.y*8-18);text.setAttribute("text-anchor","middle");text.setAttribute("class","arrow-label");text.setAttribute("fill",colors[i]);text.textContent=a.scoreLabel||a.deltaLabel||"";layer.append(text);
+  const line=document.createElementNS(ns,"line");line.setAttribute("x1",(from.x+dx/len*.018)*1000);line.setAttribute("y1",(from.y+dy/len*.018)*1000);line.setAttribute("x2",(to.x-dx/len*.025)*1000);line.setAttribute("y2",(to.y-dy/len*.025)*1000);line.setAttribute("stroke",colors[i]);line.setAttribute("stroke-width",i===0?14:10);line.setAttribute("stroke-linecap","round");line.setAttribute("marker-end",`url(#${markers[i]})`);line.setAttribute("opacity",i===0?".98":".82");layer.append(line);
+  const label=document.createElementNS(ns,"text");label.setAttribute("x",to.x*1000);label.setAttribute("y",to.y*1000-18);label.setAttribute("text-anchor","middle");label.setAttribute("class","cam-arrow-label");label.textContent=(i+1)+" · "+(a.scoreLabel||a.deltaLabel||"");layer.append(label);
  });
 }
+function renderCalibration(){const g=$("calibrationLayer");g.innerHTML="";const ns="http://www.w3.org/2000/svg";boardCorners.forEach((p,i)=>{const c=document.createElementNS(ns,"circle");c.setAttribute("cx",p.x*1000);c.setAttribute("cy",p.y*1000);c.setAttribute("r",12);c.setAttribute("class","cal-point");g.append(c);const t=document.createElementNS(ns,"text");t.setAttribute("x",p.x*1000);t.setAttribute("y",p.y*1000+10);t.setAttribute("text-anchor","middle");t.setAttribute("class","cal-number");t.textContent=i+1;g.append(t)});}
+function cameraBoardSquare(ev){
+ if(boardCorners.length!==4)return null;const rect=$("cameraStage").getBoundingClientRect(),x=(ev.clientX-rect.left)/rect.width,y=(ev.clientY-rect.top)/rect.height;
+ // Invert the bilinear board-to-image mapping with Newton iterations.
+ let u=.5,v=.5;for(let k=0;k<12;k++){const p=boardPoint(u,v),pu=boardPoint(u+.001,v),pv=boardPoint(u,v+.001);const ax=(pu.x-p.x)/.001,ay=(pu.y-p.y)/.001,bx=(pv.x-p.x)/.001,by=(pv.y-p.y)/.001,dx=x-p.x,dy=y-p.y,det=ax*by-ay*bx;if(Math.abs(det)<1e-8)break;const du=(dx*by-dy*bx)/det,dv=(dy*ax-dx*ay)/det;u+=du;v+=dv;if(Math.abs(du)+Math.abs(dv)<1e-5)break;}
+ if(u<0||u>1||v<0||v>1)return null;const file=Math.min(7,Math.floor(u*8)),rank=7-Math.min(7,Math.floor(v*8));return files[file]+(rank+1);
+}
+function beginCalibration(){boardCorners=[];calibrating=true;currentArrows=[];drawArrows();renderCalibration();$("message").textContent="اضغط أركان الرقعة بالترتيب: أعلى شمال، أعلى يمين، أسفل يمين، أسفل شمال.";}
+function finishCameraMove(from,to){const piece=game.get(from);if(!piece||piece.color!==game.turn())return false;const opts=game.moves({square:from,verbose:true}),choice=opts.find(m=>m.to===to);if(!choice)return false;let promotion="q";if(choice.flags.includes("p")){const a=prompt("Promotion: q, r, b, n","q");if(!a)return false;promotion=["q","r","b","n"].includes(a.toLowerCase())?a.toLowerCase():"q";}const before=game.fen(),played=game.move({from,to,promotion});if(!played)return false;lastMove=played;cameraSelectedSquare=null;$("playedMove").textContent=played.san;$("grade").textContent="Analyzing…";$("turn").textContent=game.turn()==="w"?"White to move":"Black to move";$("message").textContent="تم تسجيل "+played.san+" — جاري تقييم النقلة";analyzeMove(before,played);return true;}
+$("cameraStage").addEventListener("click",ev=>{
+ if(!stream)return;const rect=$("cameraStage").getBoundingClientRect(),point={x:(ev.clientX-rect.left)/rect.width,y:(ev.clientY-rect.top)/rect.height};
+ if(calibrating){boardCorners.push(point);renderCalibration();if(boardCorners.length===4){calibrating=false;$("message").textContent="تم تحديد الرقعة. اضغط القطعة ثم مربع الوصول لتسجيل النقلة.";drawArrows();}return;}
+ const sq=cameraBoardSquare(ev);if(!sq)return;if(!cameraSelectedSquare){const p=game.get(sq);if(p&&p.color===game.turn()){cameraSelectedSquare=sq;$("message").textContent="اختر مربع الوصول للقطعة الموجودة في "+sq.toUpperCase();}return;}
+ const from=cameraSelectedSquare;if(sq===from){cameraSelectedSquare=null;$("message").textContent="تم إلغاء تحديد القطعة.";return;}if(finishCameraMove(from,sq))return;const p=game.get(sq);cameraSelectedSquare=p&&p.color===game.turn()?sq:null;$("message").textContent=cameraSelectedSquare?"تم تحديد "+sq.toUpperCase()+" — اختر مربع الوصول":"النقلة غير قانونية. اختار مربع وصول صحيح.";
+});
+
 function updateCameraHud(bestText,alternatives){$("camEval").textContent=$("eval").textContent;$("camBest").textContent=bestText||"—";$("camAlternatives").textContent=alternatives||"";}
 function setEval(cp){const pawns=cp/100;$("eval").textContent=(pawns>0?"+":"")+pawns.toFixed(2);const white=Math.max(3,Math.min(97,50+Math.atan(pawns/3)*31));$("barFill").style.width=white+"%";$("evalNeedle").style.left=white+"%";}
 function initEngine(){
@@ -199,13 +243,14 @@ async function analyzeMove(beforeFen,played){
  const candidates=afterInfo.slice(0,3).map((x,i)=>({san:uciToSan(afterFen,x.pv),score:formatScore(x,afterFen),delta:currentArrows[i]?.deltaLabel||"",uci:x.pv}));
  $("candidates").innerHTML=candidates.length?candidates.map((x,i)=>`<div class="candidate ${i===0?"active":""}"><button type="button" onclick="window.chessCoachShowArrow(${i})"><b>${i+1}. ${x.san}</b><small class="move-grade">${x.uci.slice(0,2)} → ${x.uci.slice(2,4)}</small></button><span class="move-score"><b>${x.score}</b><small class="move-grade">${x.delta}</small></span></div>`).join(""):'<div class="muted">No candidate lines returned.</div>';
  updateCameraHud(candidates[0]?candidates[0].san+"  "+candidates[0].uci.slice(0,2)+" → "+candidates[0].uci.slice(2,4):"—",candidates.slice(1).map((x,i)=>(i+2)+". "+x.san+" "+x.score).join("  ·  "));
- $("message").textContent="Your move: "+played.san+" · "+grade+" · Best next move: "+(candidates[0]?.san||"—")+". Arrows show the top 3 continuations from the current position.";
+ $("message").textContent="Your move: "+played.san+" · "+grade+" · Best next move: "+(candidates[0]?.san||"—")+". الأسهم على صورة الكاميرا توضح أفضل 3 نقلات.";
 }
 window.chessCoachShowArrow=i=>{selectedArrow=i;const a=currentArrows[i];if(a){$("message").textContent="Suggested move: "+a.uci.slice(0,2)+" → "+a.uci.slice(2,4)+" · Evaluation "+a.scoreLabel+" · Difference from best "+a.deltaLabel;drawArrows();}};
 $("undo").onclick=()=>{const m=game.undo();if(m){selected=null;lastMove=null;moveEvaluations.pop();currentArrows=[];analysisToken++;render();$("message").textContent="Move undone.";$("grade").textContent="Waiting";$("bestMove").textContent="—";$("candidates").innerHTML='<div class="muted">Analyze the position to see suggestions.</div>';analyzePosition();}};
 $("flip").onclick=()=>{flipped=!flipped;render()};
 $("reset").onclick=()=>{game.reset();selected=null;lastMove=null;moveEvaluations=[];analysisToken++;render();$("eval").textContent="—";updateCameraHud("Analyze position","Top moves appear here");$("grade").textContent="Waiting";$("bestMove").textContent="—";$("playedMove").textContent="—";$("loss").textContent="—";$("evalChange").textContent="—";currentArrows=[];$("candidates").innerHTML='<div class="muted">Make a move to see engine suggestions.</div>';$("message").textContent="New game started."};
 $("analyze").onclick=analyzePosition;
+$("calibrate").onclick=beginCalibration;
 async function analyzePosition(){
  if(!engineReady)return;$("grade").textContent="Analyzing…";
  const fen=game.fen(),r=await runEngine(fen,12);if(!r)return;
@@ -215,13 +260,13 @@ async function analyzePosition(){
  $("bestMove").textContent=r.best&&r.best!=="(none)"?uciToSan(fen,r.best):"—";
  $("candidates").innerHTML=infos.slice(0,3).map((x,i)=>`<div class="candidate ${i===0?"active":""}"><button type="button" onclick="window.chessCoachShowArrow(${i})"><b>${i+1}. ${uciToSan(fen,x.pv)}</b><small class="move-grade">${x.pv.slice(0,2)} → ${x.pv.slice(2,4)}</small></button><span class="move-score"><b>${formatScore(x,fen)}</b><small class="move-grade">${currentArrows[i]?.deltaLabel||""}</small></span></div>`).join("")||'<div class="muted">No lines available.</div>';
  updateCameraHud(infos[0]?uciToSan(fen,infos[0].pv)+"  "+infos[0].pv.slice(0,2)+" → "+infos[0].pv.slice(2,4):"—",infos.slice(1,3).map((x,i)=>(i+2)+". "+uciToSan(fen,x.pv)+" "+formatScore(x,fen)).join("  ·  "));
- $("grade").textContent="Position analyzed";$("message").textContent="Top 3 engine moves are drawn as arrows on the digital board. The camera HUD shows the evaluation and move guidance; physical-square alignment requires board calibration.";
+ $("grade").textContent="Position analyzed";$("message").textContent="أفضل 3 نقلات مرسومة على صورة الكاميرا بعد معايرة أركان الرقعة.";
 }
 $("startCam").onclick=async()=>{
- try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:$("camFacing").value},audio:false});$("video").srcObject=stream;$("camPlaceholder").hidden=true;$("guide").hidden=false;$("startCam").disabled=true;$("stopCam").disabled=false;$("message").textContent="Camera active. Keep the full board inside the dashed guide.";}
+ try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:$("camFacing").value},audio:false});$("video").srcObject=stream;$("camPlaceholder").hidden=true;$("startCam").disabled=true;$("stopCam").disabled=false;$("calibrate").disabled=false;$("message").textContent="الكاميرا تعمل. اضغط تحديد الرقعة ثم حدد الأركان الأربعة.";}
  catch(e){$("message").textContent="Camera error: "+e.message+". Use HTTPS and allow camera permission.";}
 };
-$("stopCam").onclick=()=>{if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$("video").srcObject=null;$("camPlaceholder").hidden=false;$("guide").hidden=true;$("startCam").disabled=false;$("stopCam").disabled=true};
+$("stopCam").onclick=()=>{if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$("video").srcObject=null;$("camPlaceholder").hidden=false;$("startCam").disabled=false;$("stopCam").disabled=true;$("calibrate").disabled=true;boardCorners=[];calibrating=false;renderCalibration();$("cameraArrowLayer").innerHTML=""};
 render();initEngine();
 })();
 </script>
