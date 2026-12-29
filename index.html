@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>مدرب الشطرنج - كاميرا الموبايل</title>
+  <script src="https://cdn.jsdelivr.net/npm/chess.js@1.0.0-beta.8/dist/chess.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #162033;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #22c55e;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+      --border: #2c3b55;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 12px; }
+    .app { max-width: 640px; margin: auto; display: flex; flex-direction: column; gap: 12px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
+    .cam-box {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      background: #000;
+      border-radius: 12px;
+      overflow: hidden;
+      touch-action: manipulation;
+    }
+    video, canvas.grid { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .btn-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+    .btn-row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+    button, input, select {
+      width: 100%;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0b1120;
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 600;
+    }
+    button.primary { background: var(--accent); color: #052e16; border: none; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
+    .stat { background: #0b1120; border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+    .stat small { color: var(--muted); display: block; font-size: 12px; }
+    .stat strong { font-size: 18px; }
+    .move-box { display: flex; gap: 8px; margin-top: 10px; }
+    .move-box input { direction: ltr; text-align: center; }
+    .badge { padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+    .best { background: #14532d; color: #86efac; }
+    .good { background: #1e3a8a; color: #93c5fd; }
+    .inacc { background: #78350f; color: #fcd34d; }
+    .mistake { background: #7c2d12; color: #fdba74; }
+    .blunder { background: #7f1d1d; color: #fca5a5; }
+    .history { max-height: 220px; overflow: auto; display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+    .h-item {
+      display: flex; justify-content: space-between; align-items: center;
+      background: #0b1120; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 13px;
+    }
+    .note { color: var(--muted); font-size: 12px; line-height: 1.5; margin: 8px 0 0; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="card">
+      <div class="cam-box">
+        <video id="video" autoplay playsinline muted></video>
+        <canvas id="grid" class="grid"></canvas>
+      </div>
+
+      <div class="btn-row">
+        <button id="toggleCam" class="primary">تشغيل الكاميرا</button>
+        <button id="switchCam">تبديل الكاميرا</button>
+      </div>
+      <div class="btn-row-3">
+        <button id="snapBase">مرجع الرقعة</button>
+        <button id="checkDiff">رصد التغير</button>
+        <button id="resetGame">إعادة الدور</button>
+      </div>
+      <p id="status" class="note">ملاحظة: الكاميرا على الموبايل تحتاج HTTPS أو localhost.</p>
+    </div>
+
+    <div class="card">
+      <div class="stats">
+        <div class="stat"><small>التقييم</small><strong id="evalVal">0.00</strong></div>
+        <div class="stat"><small>أفضل نقلة</small><strong id="bestVal">-</strong></div>
+        <div class="stat"><small>تصنيف النقلة</small><strong id="classVal">-</strong></div>
+      </div>
+
+      <div class="move-box">
+        <input id="moveInput" placeholder="اكتب النقلة (e4 أو e2e4)" />
+        <button id="playMove" class="primary" style="width:auto; min-width:110px;">تقييم</button>
+      </div>
+
+      <div class="btn-row">
+        <select id="modeSelect">
+          <option value="live">وضع التدريب المباشر</option>
+          <option value="blind">وضع الاختبار (إخفاء الأفضل)</option>
+        </select>
+        <button id="exportPgn">نسخ PGN</button>
+      </div>
+
+      <div id="history" class="history"></div>
+    </div>
+  </div>
+
+  <canvas id="off" width="256" height="256" style="display:none;"></canvas>
+
+  <script>
+    const video = document.getElementById('video');
+    const grid = document.getElementById('grid');
+    const gctx = grid.getContext('2d');
+    const off = document.getElementById('off');
+    const octx = off.getContext('2d');
+    const statusEl = document.getElementById('status');
+    const historyEl = document.getElementById('history');
+
+    const ChessCtor = window.Chess;
+    const game = ChessCtor ? new ChessCtor() : null;
+
+    let stream = null;
+    let facingMode = 'environment';
+    let baseline = null;
+    let sfWorker = null;
+    let pendingEval = null;
+    let lastCp = 0;
+
+    function drawGrid() {
+      const w = grid.clientWidth || 360;
+      const h = grid.clientHeight || 360;
+      grid.width = w; grid.height = h;
+      gctx.clearRect(0, 0, w, h);
+      gctx.strokeStyle = 'rgba(34,197,94,0.65)';
+      gctx.lineWidth = 1.5;
+      for (let i = 0; i <= 8; i++) {
+        gctx.beginPath(); gctx.moveTo((w / 8) * i, 0); gctx.lineTo((w / 8) * i, h); gctx.stroke();
+        gctx.beginPath(); gctx.moveTo(0, (h / 8) * i); gctx.lineTo(w, (h / 8) * i); gctx.stroke();
+      }
+    }
+
+    async function startCamera() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        statusEl.textContent = 'المتصفح لا يدعم الكاميرا هنا (تأكد من فتح الصفحة عبر HTTPS).';
+        return;
+      }
+      stopCamera();
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: facingMode }, width: { ideal: 1280 }, height: { ideal: 1280 } },
+          audio: false
+        });
+        video.srcObject = stream;
+        await video.play();
+        drawGrid();
+        statusEl.textContent = 'الكاميرا تعمل. ثبّت الرقعة داخل الشبكة ثم اضغط "مرجع الرقعة".';
+      } catch (e) {
+        statusEl.textContent = 'تعذر فتح الكاميرا: ' + (e.message || e.name);
+      }
+    }
+
+    function stopCamera() {
+      if (stream) {
+        stream.getTracks().forEach(t => t.stop());
+        stream = null;
+      }
+    }
+
+    document.getElementById('toggleCam').onclick = () => stream ? (stopCamera(), statusEl.textContent = 'تم إيقاف الكاميرا.') : startCamera();
+    document.getElementById('switchCam').onclick = () => {
+      facingMode = facingMode === 'environment' ? 'user' : 'environment';
+      startCamera();
+    };
+
+    function getFrame() {
+      octx.drawImage(video, 0, 0, off.width, off.height);
+      return octx.getImageData(0, 0, off.width, off.height).data;
+    }
+
+    document.getElementById('snapBase').onclick = () => {
+      if (!stream) return statusEl.textContent = 'شغّل الكاميرا أولاً.';
+      baseline = getFrame();
+      statusEl.textContent = 'تم حفظ المرجع.';
+    };
+
+    document.getElementById('checkDiff').onclick = () => {
+      if (!baseline) return statusEl.textContent = 'اضبط "مرجع الرقعة" أولاً.';
+      const curr = getFrame();
+      const cell = off.width / 8;
+      const changed = [];
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          let diff = 0, n = 0;
+          for (let y = r * cell; y < (r + 1) * cell; y += 4) {
+            for (let x = c * cell; x < (c + 1) * cell; x += 4) {
+              const i = (y * off.width + x) * 4;
+              diff += Math.abs(curr[i] - baseline[i]) + Math.abs(curr[i+1] - baseline[i+1]) + Math.abs(curr[i+2] - baseline[i+2]);
+              n++;
+            }
+          }
+          if (diff / n > 48) changed.push('abcdefgh'[c] + (8 - r));
+        }
+      }
+      baseline = curr;
+      statusEl.textContent = changed.length ? 'المربعات المتغيرة: ' + changed.join(', ') : 'لم يظهر تغير واضح.';
+    };
+
+    // تقييم احتياطي سريع لو Stockfish لم يُحمّل على الموبايل
+    function fallbackEval(fen) {
+      const pieceVal = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 };
+      const board = fen.split(' ')[0];
+      let score = 0;
+      for (const ch of board) {
+        const v = pieceVal[ch.toLowerCase()];
+        if (v) score += ch === ch.toUpperCase() ? v : -v;
+      }
+      const turn = fen.split(' ')[1];
+      const moves = game ? game.moves({ verbose: true }) : [];
+      const best = moves.length ? moves[Math.floor(Math.random() * Math.min(3, moves.length))].san : '-';
+      return { cp: turn === 'w' ? score : -score, bestMove: best };
+    }
+
+    function initEngine() {
+      const url = 'https://cdn.jsdelivr.net/npm/stockfish@16.1.0/src/stockfish-nnue-16-single.js';
+      fetch(url).then(r => r.text()).then(code => {
+        const blob = new Blob([code], { type: 'application/javascript' });
+        sfWorker = new Worker(URL.createObjectURL(blob));
+        sfWorker.onmessage = (e) => {
+          const line = String(e.data || '');
+          if (line.includes(' score cp ')) {
+            const m = line.match(/score cp (-?\d+)/);
+            if (m) lastCp = parseInt(m[1], 10);
+          } else if (line.includes(' score mate ')) {
+            const m = line.match(/score mate (-?\d+)/);
+            if (m) lastCp = parseInt(m[1], 10) > 0 ? 9999 : -9999;
+          }
+          if (line.startsWith('bestmove') && pendingEval) {
+            const bestMove = line.split(/\s+/)[1] || '-';
+            const res = { cp: lastCp, bestMove };
+            const fn = pendingEval;
+            pendingEval = null;
+            fn(res);
+          }
+        };
+        sfWorker.postMessage('uci');
+        sfWorker.postMessage('isready');
+      }).catch(() => {
+        statusEl.textContent = 'وضع التقييم الاحتياطي نشط (تعذر تحميل Stockfish على الشبكة الحالية).';
+      });
+    }
+
+    function evaluateFen(fen, depth = 11) {
+      return new Promise((resolve) => {
+        if (!sfWorker) return resolve(fallbackEval(fen));
+        const timer = setTimeout(() => {
+          pendingEval = null;
+          resolve(fallbackEval(fen));
+        }, 4500);
+        pendingEval = (res) => { clearTimeout(timer); resolve(res); };
+        sfWorker.postMessage('ucinewgame');
+        sfWorker.postMessage('position fen ' + fen);
+        sfWorker.postMessage('go depth ' + depth);
+      });
+    }
+
+    function classify(loss) {
+      if (loss <= 20) return ['ممتازة', 'best'];
+      if (loss <= 55) return ['جيدة', 'good'];
+      if (loss <= 120) return ['عدم دقة', 'inacc'];
+      if (loss <= 250) return ['خطأ', 'mistake'];
+      return ['كارثة', 'blunder'];
+    }
+
+    document.getElementById('playMove').onclick = async () => {
+      if (!game) return statusEl.textContent = 'تعذر تحميل chess.js';
+      const raw = document.getElementById('moveInput').value.trim();
+      if (!raw) return;
+
+      const fenBefore = game.fen();
+      const before = await evaluateFen(fenBefore, 10);
+
+      let moveObj = null;
+      if (/^[a-h][1-8][a-h][1-8][qrbn]?$/i.test(raw)) {
+        moveObj = game.move({ from: raw.slice(0,2), to: raw.slice(2,4), promotion: raw[4] || 'q' });
+      } else {
+        moveObj = game.move(raw);
+      }
+      if (!moveObj) return statusEl.textContent = 'نقلة غير قانونية في الوضع الحالي.';
+
+      const after = await evaluateFen(game.fen(), 10);
+      // فرق التقييم من منظور اللاعب الذي تحرك
+      const loss = Math.max(0, before.cp + after.cp);
+      const [label, cls] = classify(loss);
+      const blind = document.getElementById('modeSelect').value === 'blind';
+
+      document.getElementById('evalVal').textContent = (after.cp / 100).toFixed(2);
+      document.getElementById('bestVal').textContent = blind ? 'مخفي' : before.bestMove;
+      document.getElementById('classVal').textContent = label;
+
+      const item = document.createElement('div');
+      item.className = 'h-item';
+      item.innerHTML = `<span><strong>${moveObj.san}</strong> ${blind ? '' : '(الأفضل: ' + before.bestMove + ')'}</span><span class="badge ${cls}">${label}</span>`;
+      historyEl.prepend(item);
+      document.getElementById('moveInput').value = '';
+    };
+
+    document.getElementById('resetGame').onclick = () => {
+      if (game) game.reset();
+      historyEl.innerHTML = '';
+      document.getElementById('evalVal').textContent = '0.00';
+      document.getElementById('bestVal').textContent = '-';
+      document.getElementById('classVal').textContent = '-';
+      statusEl.textContent = 'تمت إعادة الدور للبداية.';
+    };
+
+    document.getElementById('exportPgn').onclick = async () => {
+      if (!game) return;
+      const pgn = game.pgn();
+      try {
+        await navigator.clipboard.writeText(pgn);
+        statusEl.textContent = 'تم نسخ PGN إلى الحافظة.';
+      } catch {
+        statusEl.textContent = pgn || 'لا يوجد PGN بعد.';
+      }
+    };
+
+    initEngine();
+    window.addEventListener('resize', drawGrid);
+  </script>
+</body>
+</html>
