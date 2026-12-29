@@ -3,331 +3,468 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>مدرب الشطرنج - كاميرا الموبايل</title>
+  <title>مدرب الشطرنج التلقائي بالأسهم</title>
   <script src="https://cdn.jsdelivr.net/npm/chess.js@1.0.0-beta.8/dist/chess.min.js"></script>
   <style>
     :root {
-      --bg: #0b1120;
-      --card: #162033;
+      --bg: #070d19;
+      --panel: #111b2e;
+      --border: #263754;
       --text: #f8fafc;
       --muted: #94a3b8;
-      --accent: #22c55e;
-      --warn: #f59e0b;
-      --bad: #ef4444;
-      --border: #2c3b55;
+      --best: #22c55e;
+      --good: #38bdf8;
+      --inacc: #f59e0b;
+      --mistake: #fb923c;
+      --blunder: #ef4444;
     }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); padding: 12px; }
-    .app { max-width: 640px; margin: auto; display: flex; flex-direction: column; gap: 12px; }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
-    .cam-box {
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 10px; }
+    .wrap { max-width: 680px; margin: auto; display: flex; flex-direction: column; gap: 10px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 10px; }
+    .stage {
       position: relative;
       width: 100%;
       aspect-ratio: 1 / 1;
       background: #000;
       border-radius: 12px;
       overflow: hidden;
-      touch-action: manipulation;
+      touch-action: none;
     }
-    video, canvas.grid { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-    .btn-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
-    .btn-row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
-    button, input, select {
+    video, canvas.grid, svg.arrows {
+      position: absolute;
+      inset: 0;
       width: 100%;
-      padding: 12px;
+      height: 100%;
+    }
+    video { object-fit: cover; }
+    .corner {
+      position: absolute;
+      width: 24px; height: 24px;
+      margin: -12px;
+      border-radius: 50%;
+      background: rgba(34,197,94,0.9);
+      border: 2px solid #fff;
+      display: none;
+      z-index: 5;
+    }
+    .calibrating .corner { display: block; }
+    .bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+    .bar-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: 6px; }
+    button, select {
+      padding: 10px 8px;
       border-radius: 10px;
       border: 1px solid var(--border);
-      background: #0b1120;
+      background: #0a1222;
       color: var(--text);
-      font-size: 15px;
-      font-weight: 600;
+      font-weight: 700;
+      font-size: 13px;
     }
-    button.primary { background: var(--accent); color: #052e16; border: none; }
-    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
-    .stat { background: #0b1120; border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
-    .stat small { color: var(--muted); display: block; font-size: 12px; }
-    .stat strong { font-size: 18px; }
-    .move-box { display: flex; gap: 8px; margin-top: 10px; }
-    .move-box input { direction: ltr; text-align: center; }
-    .badge { padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
-    .best { background: #14532d; color: #86efac; }
-    .good { background: #1e3a8a; color: #93c5fd; }
-    .inacc { background: #78350f; color: #fcd34d; }
-    .mistake { background: #7c2d12; color: #fdba74; }
-    .blunder { background: #7f1d1d; color: #fca5a5; }
-    .history { max-height: 220px; overflow: auto; display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
-    .h-item {
+    button.active, button.primary { background: var(--best); color: #052e16; border: none; }
+    .hud { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; text-align: center; }
+    .box { background: #0a1222; border: 1px solid var(--border); border-radius: 10px; padding: 8px; }
+    .box small { color: var(--muted); display: block; font-size: 11px; }
+    .box strong { font-size: 17px; }
+    .top-moves { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+    .chip {
+      background: #0a1222; border: 1px solid var(--border); border-radius: 999px;
+      padding: 5px 10px; font-size: 12px; font-weight: 700;
+    }
+    .chip.m1 { border-color: var(--best); color: #86efac; }
+    .chip.m2 { border-color: var(--good); color: #7dd3fc; }
+    .chip.m3 { border-color: var(--inacc); color: #fcd34d; }
+    .list { max-height: 190px; overflow: auto; margin-top: 8px; display: flex; flex-direction: column; gap: 5px; }
+    .row {
       display: flex; justify-content: space-between; align-items: center;
-      background: #0b1120; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 13px;
+      background: #0a1222; border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 13px;
     }
-    .note { color: var(--muted); font-size: 12px; line-height: 1.5; margin: 8px 0 0; }
+    .pill { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; color: #061018; }
+    .status { font-size: 12px; color: var(--muted); margin-top: 6px; }
   </style>
 </head>
 <body>
-  <div class="app">
+  <div class="wrap">
     <div class="card">
-      <div class="cam-box">
+      <div id="stage" class="stage">
         <video id="video" autoplay playsinline muted></video>
-        <canvas id="grid" class="grid"></canvas>
+        <canvas id="gridCanvas" class="grid"></canvas>
+        <svg id="arrowSvg" class="arrows" viewBox="0 0 800 800">
+          <defs>
+            <marker id="ah-best" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#22c55e" />
+            </marker>
+            <marker id="ah-good" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#38bdf8" />
+            </marker>
+            <marker id="ah-inacc" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#f59e0b" />
+            </marker>
+            <marker id="ah-mistake" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#fb923c" />
+            </marker>
+            <marker id="ah-blunder" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#ef4444" />
+            </marker>
+          </defs>
+          <g id="arrowsLayer"></g>
+        </svg>
+        <div class="corner" data-i="0" style="left:6%;top:6%;"></div>
+        <div class="corner" data-i="1" style="left:94%;top:6%;"></div>
+        <div class="corner" data-i="2" style="left:94%;top:94%;"></div>
+        <div class="corner" data-i="3" style="left:6%;top:94%;"></div>
       </div>
 
-      <div class="btn-row">
-        <button id="toggleCam" class="primary">تشغيل الكاميرا</button>
-        <button id="switchCam">تبديل الكاميرا</button>
+      <div class="bar">
+        <button id="camBtn" class="primary">الكاميرا</button>
+        <button id="autoBtn">تلقائي: إيقاف</button>
+        <button id="calBtn">معايرة 4 زوايا</button>
+        <button id="flipBtn">قلب الرقعة</button>
       </div>
-      <div class="btn-row-3">
-        <button id="snapBase">مرجع الرقعة</button>
-        <button id="checkDiff">رصد التغير</button>
-        <button id="resetGame">إعادة الدور</button>
+      <div class="bar-2">
+        <button id="syncBtn">ضبط مرجع الرقعة</button>
+        <button id="resetBtn">بداية جديدة</button>
       </div>
-      <p id="status" class="note">ملاحظة: الكاميرا على الموبايل تحتاج HTTPS أو localhost.</p>
+      <div id="status" class="status">شغّل الكاميرا، اضبط الزوايا لو لزم، ثم اضغط "ضبط مرجع الرقعة" وفعّل "تلقائي".</div>
     </div>
 
     <div class="card">
-      <div class="stats">
-        <div class="stat"><small>التقييم</small><strong id="evalVal">0.00</strong></div>
-        <div class="stat"><small>أفضل نقلة</small><strong id="bestVal">-</strong></div>
-        <div class="stat"><small>تصنيف النقلة</small><strong id="classVal">-</strong></div>
+      <div class="hud">
+        <div class="box"><small>التقييم</small><strong id="evalOut">0.00</strong></div>
+        <div class="box"><small>آخر نقلة</small><strong id="lastMoveOut">-</strong></div>
+        <div class="box"><small>تصنيفها</small><strong id="classOut">-</strong></div>
       </div>
-
-      <div class="move-box">
-        <input id="moveInput" placeholder="اكتب النقلة (e4 أو e2e4)" />
-        <button id="playMove" class="primary" style="width:auto; min-width:110px;">تقييم</button>
-      </div>
-
-      <div class="btn-row">
-        <select id="modeSelect">
-          <option value="live">وضع التدريب المباشر</option>
-          <option value="blind">وضع الاختبار (إخفاء الأفضل)</option>
-        </select>
-        <button id="exportPgn">نسخ PGN</button>
-      </div>
-
-      <div id="history" class="history"></div>
+      <div id="topMoves" class="top-moves"></div>
+      <div id="history" class="list"></div>
     </div>
   </div>
 
-  <canvas id="off" width="256" height="256" style="display:none;"></canvas>
+  <canvas id="procCanvas" width="320" height="320" style="display:none;"></canvas>
 
   <script>
     const video = document.getElementById('video');
-    const grid = document.getElementById('grid');
-    const gctx = grid.getContext('2d');
-    const off = document.getElementById('off');
-    const octx = off.getContext('2d');
+    const stage = document.getElementById('stage');
+    const gridCanvas = document.getElementById('gridCanvas');
+    const gctx = gridCanvas.getContext('2d');
+    const arrowsLayer = document.getElementById('arrowsLayer');
+    const procCanvas = document.getElementById('procCanvas');
+    const pctx = procCanvas.getContext('2d');
     const statusEl = document.getElementById('status');
     const historyEl = document.getElementById('history');
+    const topMovesEl = document.getElementById('topMoves');
 
-    const ChessCtor = window.Chess;
-    const game = ChessCtor ? new ChessCtor() : null;
+    const ChessClass = window.Chess || (window.chess && window.chess.Chess);
+    const game = ChessClass ? new ChessClass() : null;
 
     let stream = null;
-    let facingMode = 'environment';
-    let baseline = null;
-    let sfWorker = null;
-    let pendingEval = null;
-    let lastCp = 0;
+    let autoTimer = null;
+    let baselineSquares = null;
+    let motionCooldown = 0;
+    let flipped = false;
+    let sf = null;
+    let evalQueue = null;
+    let multiPvMap = {};
+    let lastBestCp = 0;
 
-    function drawGrid() {
-      const w = grid.clientWidth || 360;
-      const h = grid.clientHeight || 360;
-      grid.width = w; grid.height = h;
+    // 4 زوايا معيارية (نسبة 0..1)
+    let corners = [
+      { x: 0.06, y: 0.06 },
+      { x: 0.94, y: 0.06 },
+      { x: 0.94, y: 0.94 },
+      { x: 0.06, y: 0.94 }
+    ];
+
+    function syncCornersUI() {
+      document.querySelectorAll('.corner').forEach((el, i) => {
+        el.style.left = (corners[i].x * 100) + '%';
+        el.style.top = (corners[i].y * 100) + '%';
+      });
+      drawQuadGrid();
+    }
+
+    function lerp(a, b, t) { return a + (b - a) * t; }
+    function bilerp(r, c) {
+      const u = c / 8, v = r / 8;
+      const top = { x: lerp(corners[0].x, corners[1].x, u), y: lerp(corners[0].y, corners[1].y, u) };
+      const bot = { x: lerp(corners[3].x, corners[2].x, u), y: lerp(corners[3].y, corners[2].y, u) };
+      return { x: lerp(top.x, bot.x, v), y: lerp(top.y, bot.y, v) };
+    }
+
+    function drawQuadGrid() {
+      const w = gridCanvas.clientWidth || 400;
+      const h = gridCanvas.clientHeight || 400;
+      gridCanvas.width = w; gridCanvas.height = h;
       gctx.clearRect(0, 0, w, h);
-      gctx.strokeStyle = 'rgba(34,197,94,0.65)';
-      gctx.lineWidth = 1.5;
+      gctx.strokeStyle = 'rgba(255,255,255,0.45)';
+      gctx.lineWidth = 1.2;
       for (let i = 0; i <= 8; i++) {
-        gctx.beginPath(); gctx.moveTo((w / 8) * i, 0); gctx.lineTo((w / 8) * i, h); gctx.stroke();
-        gctx.beginPath(); gctx.moveTo(0, (h / 8) * i); gctx.lineTo(w, (h / 8) * i); gctx.stroke();
+        const p1 = bilerp(i, 0), p2 = bilerp(i, 8);
+        gctx.beginPath(); gctx.moveTo(p1.x * w, p1.y * h); gctx.lineTo(p2.x * w, p2.y * h); gctx.stroke();
+        const q1 = bilerp(0, i), q2 = bilerp(8, i);
+        gctx.beginPath(); gctx.moveTo(q1.x * w, q1.y * h); gctx.lineTo(q2.x * w, q2.y * h); gctx.stroke();
       }
     }
 
-    async function startCamera() {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        statusEl.textContent = 'المتصفح لا يدعم الكاميرا هنا (تأكد من فتح الصفحة عبر HTTPS).';
-        return;
-      }
-      stopCamera();
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: facingMode }, width: { ideal: 1280 }, height: { ideal: 1280 } },
-          audio: false
-        });
-        video.srcObject = stream;
-        await video.play();
-        drawGrid();
-        statusEl.textContent = 'الكاميرا تعمل. ثبّت الرقعة داخل الشبكة ثم اضغط "مرجع الرقعة".';
-      } catch (e) {
-        statusEl.textContent = 'تعذر فتح الكاميرا: ' + (e.message || e.name);
+    // سحب الزوايا باللمس
+    let activeCorner = null;
+    document.querySelectorAll('.corner').forEach(el => {
+      el.addEventListener('pointerdown', (e) => { activeCorner = Number(el.dataset.i); el.setPointerCapture(e.pointerId); });
+      el.addEventListener('pointermove', (e) => {
+        if (activeCorner === null) return;
+        const rect = stage.getBoundingClientRect();
+        corners[activeCorner] = {
+          x: Math.min(0.98, Math.max(0.02, (e.clientX - rect.left) / rect.width)),
+          y: Math.min(0.98, Math.max(0.02, (e.clientY - rect.top) / rect.height))
+        };
+        syncCornersUI();
+      });
+      el.addEventListener('pointerup', () => { activeCorner = null; });
+    });
+
+    document.getElementById('calBtn').onclick = () => stage.classList.toggle('calibrating');
+    document.getElementById('flipBtn').onclick = () => { flipped = !flipped; renderEngineSuggestions(); };
+
+    function squareToSvgPoint(sq) {
+      const file = 'abcdefgh'.indexOf(sq[0]);
+      const rank = Number(sq[1]) - 1;
+      const r = flipped ? rank : 7 - rank;
+      const c = flipped ? 7 - file : file;
+      const p = bilerp(r + 0.5, c + 0.5);
+      return { x: p.x * 800, y: p.y * 800 };
+    }
+
+    function drawArrow(fromSq, toSq, color, markerId, width = 14, opacity = 0.9) {
+      const a = squareToSvgPoint(fromSq);
+      const b = squareToSvgPoint(toSq);
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const shrink = 26;
+      const x1 = a.x + (dx / len) * shrink * 0.5;
+      const y1 = a.y + (dy / len) * shrink * 0.5;
+      const x2 = b.x - (dx / len) * shrink;
+      const y2 = b.y - (dy / len) * shrink;
+
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      line.setAttribute('x1', x1); line.setAttribute('y1', y1);
+      line.setAttribute('x2', x2); line.setAttribute('y2', y2);
+      line.setAttribute('stroke', color);
+      line.setAttribute('stroke-width', width);
+      line.setAttribute('stroke-linecap', 'round');
+      line.setAttribute('opacity', opacity);
+      line.setAttribute('marker-end', `url(#${markerId})`);
+      arrowsLayer.appendChild(line);
+    }
+
+    let currentTopMoves = [];
+    let lastPlayedArrow = null;
+
+    function renderEngineSuggestions() {
+      arrowsLayer.innerHTML = '';
+      topMovesEl.innerHTML = '';
+      const palette = [
+        { color: '#22c55e', marker: 'ah-best', w: 16, op: 0.92, cls: 'm1' },
+        { color: '#38bdf8', marker: 'ah-good', w: 11, op: 0.72, cls: 'm2' },
+        { color: '#f59e0b', marker: 'ah-inacc', w: 9, op: 0.65, cls: 'm3' }
+      ];
+      currentTopMoves.slice(0, 3).forEach((m, idx) => {
+        const p = palette[idx];
+        if (m.uci && m.uci.length >= 4) {
+          drawArrow(m.uci.slice(0, 2), m.uci.slice(2, 4), p.color, p.marker, p.w, p.op);
+        }
+        const chip = document.createElement('div');
+        chip.className = `chip ${p.cls}`;
+        chip.textContent = `#${idx + 1} ${m.san || m.uci} (${(m.cp / 100).toFixed(2)})`;
+        topMovesEl.appendChild(chip);
+      });
+      if (lastPlayedArrow) {
+        drawArrow(lastPlayedArrow.from, lastPlayedArrow.to, lastPlayedArrow.color, lastPlayedArrow.marker, 18, 0.95);
       }
     }
 
-    function stopCamera() {
-      if (stream) {
-        stream.getTracks().forEach(t => t.stop());
-        stream = null;
-      }
-    }
-
-    document.getElementById('toggleCam').onclick = () => stream ? (stopCamera(), statusEl.textContent = 'تم إيقاف الكاميرا.') : startCamera();
-    document.getElementById('switchCam').onclick = () => {
-      facingMode = facingMode === 'environment' ? 'user' : 'environment';
-      startCamera();
-    };
-
-    function getFrame() {
-      octx.drawImage(video, 0, 0, off.width, off.height);
-      return octx.getImageData(0, 0, off.width, off.height).data;
-    }
-
-    document.getElementById('snapBase').onclick = () => {
-      if (!stream) return statusEl.textContent = 'شغّل الكاميرا أولاً.';
-      baseline = getFrame();
-      statusEl.textContent = 'تم حفظ المرجع.';
-    };
-
-    document.getElementById('checkDiff').onclick = () => {
-      if (!baseline) return statusEl.textContent = 'اضبط "مرجع الرقعة" أولاً.';
-      const curr = getFrame();
-      const cell = off.width / 8;
-      const changed = [];
+    function sampleSquares() {
+      pctx.drawImage(video, 0, 0, procCanvas.width, procCanvas.height);
+      const data = pctx.getImageData(0, 0, procCanvas.width, procCanvas.height).data;
+      const grid = [];
       for (let r = 0; r < 8; r++) {
         for (let c = 0; c < 8; c++) {
-          let diff = 0, n = 0;
-          for (let y = r * cell; y < (r + 1) * cell; y += 4) {
-            for (let x = c * cell; x < (c + 1) * cell; x += 4) {
-              const i = (y * off.width + x) * 4;
-              diff += Math.abs(curr[i] - baseline[i]) + Math.abs(curr[i+1] - baseline[i+1]) + Math.abs(curr[i+2] - baseline[i+2]);
+          const p = bilerp(r + 0.5, c + 0.5);
+          const cx = Math.floor(p.x * procCanvas.width);
+          const cy = Math.floor(p.y * procCanvas.height);
+          let sum = 0, n = 0;
+          for (let dy = -6; dy <= 6; dy += 3) {
+            for (let dx = -6; dx <= 6; dx += 3) {
+              const x = Math.min(procCanvas.width - 1, Math.max(0, cx + dx));
+              const y = Math.min(procCanvas.height - 1, Math.max(0, cy + dy));
+              const i = (y * procCanvas.width + x) * 4;
+              sum += data[i] + data[i + 1] + data[i + 2];
               n++;
             }
           }
-          if (diff / n > 48) changed.push('abcdefgh'[c] + (8 - r));
+          const rank = flipped ? r + 1 : 8 - r;
+          const file = 'abcdefgh'[flipped ? 7 - c : c];
+          grid.push({ sq: file + rank, val: sum / n });
         }
       }
-      baseline = curr;
-      statusEl.textContent = changed.length ? 'المربعات المتغيرة: ' + changed.join(', ') : 'لم يظهر تغير واضح.';
-    };
-
-    // تقييم احتياطي سريع لو Stockfish لم يُحمّل على الموبايل
-    function fallbackEval(fen) {
-      const pieceVal = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 };
-      const board = fen.split(' ')[0];
-      let score = 0;
-      for (const ch of board) {
-        const v = pieceVal[ch.toLowerCase()];
-        if (v) score += ch === ch.toUpperCase() ? v : -v;
-      }
-      const turn = fen.split(' ')[1];
-      const moves = game ? game.moves({ verbose: true }) : [];
-      const best = moves.length ? moves[Math.floor(Math.random() * Math.min(3, moves.length))].san : '-';
-      return { cp: turn === 'w' ? score : -score, bestMove: best };
+      return grid;
     }
 
-    function initEngine() {
+    function initStockfish() {
       const url = 'https://cdn.jsdelivr.net/npm/stockfish@16.1.0/src/stockfish-nnue-16-single.js';
       fetch(url).then(r => r.text()).then(code => {
         const blob = new Blob([code], { type: 'application/javascript' });
-        sfWorker = new Worker(URL.createObjectURL(blob));
-        sfWorker.onmessage = (e) => {
+        sf = new Worker(URL.createObjectURL(blob));
+        sf.onmessage = (e) => {
           const line = String(e.data || '');
-          if (line.includes(' score cp ')) {
-            const m = line.match(/score cp (-?\d+)/);
-            if (m) lastCp = parseInt(m[1], 10);
-          } else if (line.includes(' score mate ')) {
-            const m = line.match(/score mate (-?\d+)/);
-            if (m) lastCp = parseInt(m[1], 10) > 0 ? 9999 : -9999;
+          if (line.startsWith('info ') && line.includes(' pv ')) {
+            const pvMatch = line.match(/multipv (\d+)/);
+            const idx = pvMatch ? Number(pvMatch[1]) : 1;
+            const cpMatch = line.match(/score cp (-?\d+)/);
+            const mateMatch = line.match(/score mate (-?\d+)/);
+            const pvPart = line.split(' pv ')[1] || '';
+            const firstUci = pvPart.split(/\s+/)[0];
+            let cp = cpMatch ? Number(cpMatch[1]) : 0;
+            if (mateMatch) cp = Number(mateMatch[1]) > 0 ? 9999 : -9999;
+            if (firstUci) multiPvMap[idx] = { uci: firstUci, cp };
           }
-          if (line.startsWith('bestmove') && pendingEval) {
-            const bestMove = line.split(/\s+/)[1] || '-';
-            const res = { cp: lastCp, bestMove };
-            const fn = pendingEval;
-            pendingEval = null;
-            fn(res);
+          if (line.startsWith('bestmove') && evalQueue) {
+            const list = Object.keys(multiPvMap).sort((a,b) => a - b).map(k => multiPvMap[k]);
+            const bestUci = line.split(/\s+/)[1];
+            if (!list.length && bestUci) list.push({ uci: bestUci, cp: 0 });
+            const fn = evalQueue;
+            evalQueue = null;
+            fn(list);
           }
         };
-        sfWorker.postMessage('uci');
-        sfWorker.postMessage('isready');
-      }).catch(() => {
-        statusEl.textContent = 'وضع التقييم الاحتياطي نشط (تعذر تحميل Stockfish على الشبكة الحالية).';
-      });
+        sf.postMessage('uci');
+        sf.postMessage('setoption name MultiPV value 3');
+        sf.postMessage('isready');
+      }).catch(() => {});
     }
 
-    function evaluateFen(fen, depth = 11) {
+    function analyzePosition(fen, depth = 11) {
       return new Promise((resolve) => {
-        if (!sfWorker) return resolve(fallbackEval(fen));
-        const timer = setTimeout(() => {
-          pendingEval = null;
-          resolve(fallbackEval(fen));
-        }, 4500);
-        pendingEval = (res) => { clearTimeout(timer); resolve(res); };
-        sfWorker.postMessage('ucinewgame');
-        sfWorker.postMessage('position fen ' + fen);
-        sfWorker.postMessage('go depth ' + depth);
+        if (!sf || !game) return resolve([]);
+        multiPvMap = {};
+        const timer = setTimeout(() => { evalQueue = null; resolve([]); }, 4000);
+        evalQueue = (list) => {
+          clearTimeout(timer);
+          const temp = new ChessClass(fen);
+          const enriched = list.map(item => {
+            const from = item.uci.slice(0, 2), to = item.uci.slice(2, 4), promo = item.uci[4];
+            const mv = temp.move({ from, to, promotion: promo });
+            if (mv) temp.undo();
+            return { ...item, san: mv ? mv.san : item.uci };
+          });
+          resolve(enriched);
+        };
+        sf.postMessage('ucinewgame');
+        sf.postMessage('position fen ' + fen);
+        sf.postMessage('go depth ' + depth);
       });
     }
 
-    function classify(loss) {
-      if (loss <= 20) return ['ممتازة', 'best'];
-      if (loss <= 55) return ['جيدة', 'good'];
-      if (loss <= 120) return ['عدم دقة', 'inacc'];
-      if (loss <= 250) return ['خطأ', 'mistake'];
-      return ['كارثة', 'blunder'];
+    function classifyLoss(loss) {
+      if (loss <= 20) return { label: 'ممتازة', color: '#22c55e', marker: 'ah-best' };
+      if (loss <= 55) return { label: 'جيدة', color: '#38bdf8', marker: 'ah-good' };
+      if (loss <= 120) return { label: 'عدم دقة', color: '#f59e0b', marker: 'ah-inacc' };
+      if (loss <= 250) return { label: 'خطأ', color: '#fb923c', marker: 'ah-mistake' };
+      return { label: 'كارثة', color: '#ef4444', marker: 'ah-blunder' };
     }
 
-    document.getElementById('playMove').onclick = async () => {
-      if (!game) return statusEl.textContent = 'تعذر تحميل chess.js';
-      const raw = document.getElementById('moveInput').value.trim();
-      if (!raw) return;
+    async function handleDetectedSquares(changedSqs) {
+      if (!game || changedSqs.length < 2) return;
+      const legal = game.moves({ verbose: true });
+      const candidates = legal.filter(m => changedSqs.includes(m.from) && changedSqs.includes(m.to));
+      if (!candidates.length) return;
+      const chosen = candidates[0];
 
-      const fenBefore = game.fen();
-      const before = await evaluateFen(fenBefore, 10);
+      const beforeList = await analyzePosition(game.fen(), 10);
+      const bestCpBefore = beforeList[0] ? beforeList[0].cp : lastBestCp;
 
-      let moveObj = null;
-      if (/^[a-h][1-8][a-h][1-8][qrbn]?$/i.test(raw)) {
-        moveObj = game.move({ from: raw.slice(0,2), to: raw.slice(2,4), promotion: raw[4] || 'q' });
-      } else {
-        moveObj = game.move(raw);
+      const mv = game.move({ from: chosen.from, to: chosen.to, promotion: 'q' });
+      if (!mv) return;
+
+      const afterList = await analyzePosition(game.fen(), 10);
+      const afterCp = afterList[0] ? afterList[0].cp : 0;
+      const loss = Math.max(0, bestCpBefore + afterCp);
+      const info = classifyLoss(loss);
+
+      lastPlayedArrow = { from: mv.from, to: mv.to, color: info.color, marker: info.marker };
+      currentTopMoves = afterList;
+      lastBestCp = afterCp;
+      renderEngineSuggestions();
+
+      document.getElementById('evalOut').textContent = (afterCp / 100).toFixed(2);
+      document.getElementById('lastMoveOut').textContent = mv.san;
+      document.getElementById('classOut').textContent = info.label;
+
+      const row = document.createElement('div');
+      row.className = 'row';
+      row.innerHTML = `<span><strong>${mv.san}</strong> (الأفضل كان: ${beforeList[0]?.san || '-'})</span><span class="pill" style="background:${info.color}">${info.label}</span>`;
+      historyEl.prepend(row);
+    }
+
+    document.getElementById('camBtn').onclick = async () => {
+      if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; statusEl.textContent = 'الكاميرا متوقفة.'; return; }
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+        video.srcObject = stream;
+        await video.play();
+        syncCornersUI();
+        statusEl.textContent = 'الكاميرا جاهزة — اضغط "ضبط مرجع الرقعة" ثم "تلقائي".';
+      } catch (e) {
+        statusEl.textContent = 'خطأ الكاميرا (تأكد من HTTPS): ' + e.message;
       }
-      if (!moveObj) return statusEl.textContent = 'نقلة غير قانونية في الوضع الحالي.';
-
-      const after = await evaluateFen(game.fen(), 10);
-      // فرق التقييم من منظور اللاعب الذي تحرك
-      const loss = Math.max(0, before.cp + after.cp);
-      const [label, cls] = classify(loss);
-      const blind = document.getElementById('modeSelect').value === 'blind';
-
-      document.getElementById('evalVal').textContent = (after.cp / 100).toFixed(2);
-      document.getElementById('bestVal').textContent = blind ? 'مخفي' : before.bestMove;
-      document.getElementById('classVal').textContent = label;
-
-      const item = document.createElement('div');
-      item.className = 'h-item';
-      item.innerHTML = `<span><strong>${moveObj.san}</strong> ${blind ? '' : '(الأفضل: ' + before.bestMove + ')'}</span><span class="badge ${cls}">${label}</span>`;
-      historyEl.prepend(item);
-      document.getElementById('moveInput').value = '';
     };
 
-    document.getElementById('resetGame').onclick = () => {
+    document.getElementById('syncBtn').onclick = async () => {
+      if (!stream) return statusEl.textContent = 'شغّل الكاميرا أولاً.';
+      baselineSquares = sampleSquares();
+      currentTopMoves = await analyzePosition(game.fen(), 11);
+      lastBestCp = currentTopMoves[0]?.cp || 0;
+      lastPlayedArrow = null;
+      renderEngineSuggestions();
+      statusEl.textContent = 'تم حفظ المرجع وعرض أفضل 3 نقلات بالأسهم.';
+    };
+
+    document.getElementById('autoBtn').onclick = (e) => {
+      if (autoTimer) {
+        clearInterval(autoTimer); autoTimer = null;
+        e.target.textContent = 'تلقائي: إيقاف'; e.target.classList.remove('active');
+        return;
+      }
+      if (!baselineSquares) return statusEl.textContent = 'اضبط مرجع الرقعة أولاً.';
+      e.target.textContent = 'تلقائي: يعمل'; e.target.classList.add('active');
+      autoTimer = setInterval(async () => {
+        if (motionCooldown > 0) { motionCooldown--; return; }
+        const curr = sampleSquares();
+        const changed = [];
+        for (let i = 0; i < 64; i++) {
+          if (Math.abs(curr[i].val - baselineSquares[i].val) > 26) changed.push(curr[i].sq);
+        }
+        if (changed.length >= 2) {
+          baselineSquares = curr;
+          motionCooldown = 3;
+          await handleDetectedSquares(changed);
+        }
+      }, 900);
+    };
+
+    document.getElementById('resetBtn').onclick = () => {
       if (game) game.reset();
       historyEl.innerHTML = '';
-      document.getElementById('evalVal').textContent = '0.00';
-      document.getElementById('bestVal').textContent = '-';
-      document.getElementById('classVal').textContent = '-';
-      statusEl.textContent = 'تمت إعادة الدور للبداية.';
+      lastPlayedArrow = null;
+      currentTopMoves = [];
+      arrowsLayer.innerHTML = '';
+      topMovesEl.innerHTML = '';
+      document.getElementById('evalOut').textContent = '0.00';
+      document.getElementById('lastMoveOut').textContent = '-';
+      document.getElementById('classOut').textContent = '-';
+      statusEl.textContent = 'تمت إعادة الدور.';
     };
 
-    document.getElementById('exportPgn').onclick = async () => {
-      if (!game) return;
-      const pgn = game.pgn();
-      try {
-        await navigator.clipboard.writeText(pgn);
-        statusEl.textContent = 'تم نسخ PGN إلى الحافظة.';
-      } catch {
-        statusEl.textContent = pgn || 'لا يوجد PGN بعد.';
-      }
-    };
-
-    initEngine();
-    window.addEventListener('resize', drawGrid);
+    initStockfish();
+    syncCornersUI();
+    window.addEventListener('resize', drawQuadGrid);
   </script>
 </body>
 </html>
