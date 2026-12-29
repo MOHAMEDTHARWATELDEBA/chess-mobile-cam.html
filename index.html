@@ -42,7 +42,7 @@ body.camera-only{background:#070b12;color:#f4f7fb;min-height:100vh;overflow-x:hi
 .camera-status{position:absolute;z-index:8;top:82px;left:12px;max-width:min(520px,calc(100% - 24px));padding:8px 11px;background:#07111dcc;border:1px solid #ffffff2c;border-radius:9px;color:#e3edf8;font-size:12px;pointer-events:none}
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.action{border:1px solid #344963;background:#1a2a40;color:#edf4fc;padding:10px 14px;border-radius:9px;font:600 13px system-ui;cursor:pointer}.action.primary{background:#f2c66d;border-color:#f2c66d;color:#172131}.action.danger{border-color:#75424a;color:#ffc3c7}.action:disabled{opacity:.4;cursor:not-allowed}.toolbar select{padding:9px 12px;border-radius:9px;background:#1a2a40;color:#edf4fc;border:1px solid #344963}.bottom-hint{font-size:11px;color:#93a7bf;padding:10px 3px 0;line-height:1.6}.engine-data{display:none!important}
 .cal-point{fill:#ffdf82;stroke:#07111d;stroke-width:3}.cal-number{font:800 34px system-ui;fill:#07111d;paint-order:stroke;stroke:#ffdf82;stroke-width:8px;stroke-linejoin:round}
-.cam-arrow-label{font:800 28px system-ui;fill:white;paint-order:stroke;stroke:#07111d;stroke-width:7px;stroke-linejoin:round}
+.cam-arrow-label{font:900 28px system-ui;fill:#e3191c;paint-order:stroke;stroke:#fff;stroke-width:5px;stroke-linejoin:round}
 @media(max-width:650px){.camera-layout{padding:6px}.camera-panel{padding:6px;border-radius:10px}.camera-stage{height:calc(100dvh - 174px);min-height:330px}.camera-hud-top{top:7px;left:7px;padding:7px 9px}.camera-hud-top strong{font-size:20px}.camera-hud-bottom{left:7px;right:7px;bottom:7px;padding:7px 9px}.best-block strong{font-size:18px}.alternatives{font-size:10px}.camera-status{top:68px;left:7px;font-size:10px}.action{padding:9px 10px;font-size:12px}.bottom-hint{font-size:10px}}
 
 </style>
@@ -152,14 +152,24 @@ function squarePoint(sq){const file=files.indexOf(sq[0]),rank=Number(sq[1])-1;re
 function drawArrows(){
  const layer=$("cameraArrowLayer");if(!layer)return;layer.innerHTML="";
  if(boardCorners.length!==4)return;
- const colors=["#32ef9a","#54b7ff","#ffb454"],markers=["camArrGreen","camArrBlue","camArrOrange"],ns="http://www.w3.org/2000/svg";
+ const stage=$("cameraStage"),W=stage.clientWidth,H=stage.clientHeight;if(!W||!H)return;
+ const ns="http://www.w3.org/2000/svg",px=p=>({x:p.x*W,y:p.y*H}),sv=(x,y)=>(x*1000/W).toFixed(1)+" "+(y*1000/H).toFixed(1);
+ // حجم المربع بالبكسل حتى يتناسب سمك السهم مع حجم الرقعة في الكاميرا
+ const c=boardCorners.map(px),side=(i,j)=>Math.hypot(c[j].x-c[i].x,c[j].y-c[i].y);
+ const cell=(side(0,1)+side(1,2)+side(2,3)+side(3,0))/32;
+ const stroke=(d,width)=>{[["#fff",width+3],["#e3191c",width]].forEach(([color,sw])=>{const p=document.createElementNS(ns,"path");p.setAttribute("d",d);p.setAttribute("fill","none");p.setAttribute("stroke",color);p.setAttribute("stroke-width",sw);p.setAttribute("stroke-linecap","round");p.setAttribute("stroke-linejoin","round");p.setAttribute("vector-effect","non-scaling-stroke");layer.append(p)})};
+ const labels=[];
  currentArrows.slice(0,3).forEach((a,i)=>{
-  if(!a.uci||a.uci.length<4)return;const from=squarePoint(a.uci.slice(0,2)),to=squarePoint(a.uci.slice(2,4));if(!from||!to)return;
-  const dx=to.x-from.x,dy=to.y-from.y,len=Math.hypot(dx,dy)||1;
-  const line=document.createElementNS(ns,"line");line.setAttribute("x1",(from.x+dx/len*.018)*1000);line.setAttribute("y1",(from.y+dy/len*.018)*1000);line.setAttribute("x2",(to.x-dx/len*.025)*1000);line.setAttribute("y2",(to.y-dy/len*.025)*1000);line.setAttribute("stroke",colors[i]);line.setAttribute("stroke-width",i===0?14:10);line.setAttribute("stroke-linecap","round");line.setAttribute("marker-end",`url(#${markers[i]})`);line.setAttribute("opacity",i===0?".98":".82");layer.append(line);
-  const label=document.createElementNS(ns,"text");label.setAttribute("x",to.x*1000);label.setAttribute("y",to.y*1000-18);label.setAttribute("text-anchor","middle");label.setAttribute("class","cam-arrow-label");label.textContent=(i+1)+" · "+(a.scoreLabel||a.deltaLabel||"");layer.append(label);
+  if(!a.uci||a.uci.length<4)return;const f=squarePoint(a.uci.slice(0,2)),t=squarePoint(a.uci.slice(2,4));if(!f||!t)return;
+  const from=px(f),to=px(t),ang=Math.atan2(to.y-from.y,to.x-from.x),head=cell*.34;
+  const wing=d=>sv(to.x-head*Math.cos(ang+d),to.y-head*Math.sin(ang+d));
+  stroke("M"+sv(from.x,from.y)+"L"+sv(to.x,to.y)+"M"+wing(.6)+"L"+sv(to.x,to.y)+"L"+wing(-.6),Math.max(4,cell*(i===selectedArrow?.14:.1)));
+  if(a.winLabel)labels.push({x:to.x+Math.cos(ang)*cell*.34,y:to.y+Math.sin(ang)*cell*.34,text:a.winLabel});
  });
+ // النسب تُرسم في الآخر حتى لا تغطيها الأسهم
+ labels.forEach(l=>{const t=document.createElementNS(ns,"text");t.setAttribute("transform",`translate(${sv(l.x,l.y)}) scale(${1000/W} ${1000/H})`);t.setAttribute("text-anchor","middle");t.setAttribute("dominant-baseline","middle");t.setAttribute("class","cam-arrow-label");t.style.fontSize=Math.max(14,cell*.36)+"px";t.textContent=l.text;layer.append(t)});
 }
+window.addEventListener("resize",()=>drawArrows());
 function renderCalibration(){const g=$("calibrationLayer");g.innerHTML="";const ns="http://www.w3.org/2000/svg";boardCorners.forEach((p,i)=>{const c=document.createElementNS(ns,"circle");c.setAttribute("cx",p.x*1000);c.setAttribute("cy",p.y*1000);c.setAttribute("r",12);c.setAttribute("class","cal-point");g.append(c);const t=document.createElementNS(ns,"text");t.setAttribute("x",p.x*1000);t.setAttribute("y",p.y*1000+10);t.setAttribute("text-anchor","middle");t.setAttribute("class","cal-number");t.textContent=i+1;g.append(t)});}
 function cameraBoardSquare(ev){
  if(boardCorners.length!==4)return null;const rect=$("cameraStage").getBoundingClientRect(),x=(ev.clientX-rect.left)/rect.width,y=(ev.clientY-rect.top)/rect.height;
@@ -218,7 +228,7 @@ function scoreWhite(info,fen){if(!info)return 0;const raw=info.type==="mate"?(in
 function formatScore(info,fen){if(!info)return "—";const cp=scoreWhite(info,fen);return Math.abs(cp)>=9900?(cp>0?"M":"−M")+Math.abs(info.score):(cp>0?"+":"")+(cp/100).toFixed(2);}
 function buildArrows(infos,fen){
  const best=infos.length?scoreWhite(infos[0],fen):0,turn=fen.split(" ")[1],out=[];
- for(const x of infos){const cp=scoreWhite(x,fen),loss=turn==="w"?best-cp:cp-best;out.push({uci:x.pv,scoreLabel:formatScore(x,fen),deltaLabel:out.length===0?"BEST":((loss/100).toFixed(2)+" ↓"),loss:Math.max(0,loss)});}
+ for(const x of infos){const cp=scoreWhite(x,fen),loss=turn==="w"?best-cp:cp-best;const own=turn==="w"?cp:-cp,winLabel=Math.round(100/(1+Math.exp(-0.00368208*own)))+"%";out.push({uci:x.pv,winLabel,scoreLabel:formatScore(x,fen),deltaLabel:out.length===0?"BEST":((loss/100).toFixed(2)+" ↓"),loss:Math.max(0,loss)});}
  return out;
 }
 function uciToSan(fen,uci){const c=new Chess(fen);const m=c.move({from:uci.slice(0,2),to:uci.slice(2,4),promotion:uci[4]||"q"});return m?m.san:uci;}
@@ -242,7 +252,7 @@ async function analyzeMove(beforeFen,played){
  let grade="Good";if(loss<15)grade="Best";else if(loss<35)grade="Excellent";else if(loss<70)grade="Good";else if(loss<150)grade="Inaccuracy";else if(loss<300)grade="Mistake";else grade="Blunder";
  $("grade").textContent=grade;
  moveEvaluations[game.history().length-1]=grade+" · Δ "+(change>=0?"+":"")+(change/100).toFixed(2);renderHistory();
- currentArrows=buildArrows(afterInfo,afterFen);drawArrows();
+ selectedArrow=0;currentArrows=buildArrows(afterInfo,afterFen);drawArrows();
  const candidates=afterInfo.slice(0,3).map((x,i)=>({san:uciToSan(afterFen,x.pv),score:formatScore(x,afterFen),delta:currentArrows[i]?.deltaLabel||"",uci:x.pv}));
  $("candidates").innerHTML=candidates.length?candidates.map((x,i)=>`<div class="candidate ${i===0?"active":""}"><button type="button" onclick="window.chessCoachShowArrow(${i})"><b>${i+1}. ${x.san}</b><small class="move-grade">${x.uci.slice(0,2)} → ${x.uci.slice(2,4)}</small></button><span class="move-score"><b>${x.score}</b><small class="move-grade">${x.delta}</small></span></div>`).join(""):'<div class="muted">No candidate lines returned.</div>';
  updateCameraHud(candidates[0]?candidates[0].san+"  "+candidates[0].uci.slice(0,2)+" → "+candidates[0].uci.slice(2,4):"—",candidates.slice(1).map((x,i)=>(i+2)+". "+x.san+" "+x.score).join("  ·  "));
@@ -258,7 +268,7 @@ async function analyzePosition(){
  const fen=game.fen(),r=await runEngine(fen,12);if(!r)return;
  const infos=parseInfo(r.lines),top=infos[0];
  if(top){setEval(scoreWhite(top,fen));$("depth").textContent="Depth "+top.depth;}
- currentArrows=buildArrows(infos,fen);drawArrows();
+ selectedArrow=0;currentArrows=buildArrows(infos,fen);drawArrows();
  $("bestMove").textContent=r.best&&r.best!=="(none)"?uciToSan(fen,r.best):"—";
  $("candidates").innerHTML=infos.slice(0,3).map((x,i)=>`<div class="candidate ${i===0?"active":""}"><button type="button" onclick="window.chessCoachShowArrow(${i})"><b>${i+1}. ${uciToSan(fen,x.pv)}</b><small class="move-grade">${x.pv.slice(0,2)} → ${x.pv.slice(2,4)}</small></button><span class="move-score"><b>${formatScore(x,fen)}</b><small class="move-grade">${currentArrows[i]?.deltaLabel||""}</small></span></div>`).join("")||'<div class="muted">No lines available.</div>';
  updateCameraHud(infos[0]?uciToSan(fen,infos[0].pv)+"  "+infos[0].pv.slice(0,2)+" → "+infos[0].pv.slice(2,4):"—",infos.slice(1,3).map((x,i)=>(i+2)+". "+uciToSan(fen,x.pv)+" "+formatScore(x,fen)).join("  ·  "));
