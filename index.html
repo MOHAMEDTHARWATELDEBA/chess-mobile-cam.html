@@ -1,343 +1,196 @@
-<!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<!doctype html>
+<html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>مدرب الشطرنج بالكاميرا (شغال أوفلاين)</title>
-  <script src="https://cdn.jsdelivr.net/npm/chess.js@1.0.0-beta.8/dist/chess.min.js"></script>
-  <style>
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; background: #090f1d; color: #f1f5f9; padding: 10px; }
-    .wrap { max-width: 680px; margin: auto; display: flex; flex-direction: column; gap: 10px; }
-    .card { background: #131f36; border: 1px solid #273b61; border-radius: 14px; padding: 10px; }
-    .stage {
-      position: relative; width: 100%; aspect-ratio: 1 / 1;
-      background: #000; border-radius: 12px; overflow: hidden; touch-action: none;
-    }
-    video, canvas.layer, svg.layer { position: absolute; inset: 0; width: 100%; height: 100%; }
-    video { object-fit: cover; }
-    .btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
-    button {
-      padding: 11px 8px; border-radius: 10px; border: 1px solid #314b7a;
-      background: #0c1526; color: #fff; font-weight: 700; font-size: 13px; cursor: pointer;
-    }
-    button.on { background: #22c55e; color: #052e16; border: none; }
-    .hud { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; }
-    .box { background: #0c1526; border: 1px solid #273b61; border-radius: 10px; padding: 8px; }
-    .box small { color: #94a3b8; display: block; font-size: 11px; }
-    .box strong { font-size: 16px; }
-    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-    .chip { padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #0c1526; border: 1px solid #22c55e; color: #86efac; }
-    .debug { font-size: 12px; color: #cbd5e1; background: #090f1d; padding: 8px; border-radius: 8px; margin-top: 8px; line-height: 1.5; }
-    .log { max-height: 170px; overflow: auto; margin-top: 8px; display: flex; flex-direction: column; gap: 5px; }
-    .row { display: flex; justify-content: space-between; background: #0c1526; border: 1px solid #273b61; border-radius: 8px; padding: 7px 10px; font-size: 13px; }
-    .mini-board { display: grid; grid-template-columns: repeat(8, 1fr); width: 100%; aspect-ratio: 1/1; border-radius: 8px; overflow: hidden; margin-top: 8px; }
-    .sq { display: flex; align-items: center; justify-content: center; font-size: 22px; user-select: none; }
-    .sq.light { background: #e2e8f0; color: #0f172a; }
-    .sq.dark { background: #475569; color: #f8fafc; }
-    .sq.sel { outline: 3px solid #22c55e; z-index: 2; }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101827">
+<title>Chess AI Coach</title>
+<style>
+:root{--bg:#101827;--panel:#182438;--panel2:#202f46;--text:#edf3fb;--muted:#9aabc2;--accent:#f2c66d;--green:#36c98a;--red:#ef6b73;--line:#30415b}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#0d1522,#17263b);color:var(--text);font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
+header{padding:18px 22px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.brand{font-weight:800;font-size:20px;letter-spacing:.2px}.brand span{color:var(--accent)}.sub{color:var(--muted);font-size:12px}
+main{max-width:1200px;margin:auto;padding:18px;display:grid;grid-template-columns:minmax(280px,600px) minmax(280px,1fr);gap:18px}
+.panel{background:rgba(24,36,56,.94);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 12px 35px #0003}
+.board-wrap{width:min(100%,590px);margin:auto;position:relative}.board{display:grid;grid-template-columns:repeat(8,1fr);border:5px solid #26354a;border-radius:8px;overflow:hidden;aspect-ratio:1}
+.sq{border:0;border-radius:0;position:relative;display:grid;place-items:center;padding:0;aspect-ratio:1;font-size:clamp(25px,5.8vw,58px);line-height:1;cursor:pointer;color:#161b24;text-shadow:0 2px 2px #0003}
+.light{background:#e8d9bb}.dark{background:#8a684d}.sq.sel{box-shadow:inset 0 0 0 5px #f2c66d}.sq.legal:after{content:"";width:23%;height:23%;border-radius:50%;background:#1b8b5b99;position:absolute}.sq.capture:after{content:"";position:absolute;inset:4px;border:5px solid #1b8b5b99;border-radius:50%}
+.sq.best-from{box-shadow:inset 0 0 0 5px #3bc78a}.sq.best-to{background-image:linear-gradient(#36c98a66,#36c98a66)}.sq.last{background-image:linear-gradient(#f2c66d55,#f2c66d55)}
+.coord{position:absolute;font-size:10px;color:#334155;left:4px;top:2px;pointer-events:none}.sq.dark .coord{color:#f8e7cf}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}.btn,select,input{border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:10px 13px;border-radius:9px;font:inherit}.btn{cursor:pointer}.btn.primary{background:var(--accent);color:#1b2431;border-color:var(--accent);font-weight:750}.btn:disabled{opacity:.45;cursor:not-allowed}
+h2{font-size:17px;margin:0 0 12px}.muted{color:var(--muted)}.row{display:flex;justify-content:space-between;align-items:center;gap:10px}.evalbox{display:flex;align-items:center;gap:12px}.eval{font-size:30px;font-weight:800;min-width:78px}.bar{height:12px;background:#111827;border-radius:20px;overflow:hidden;flex:1;border:1px solid #3a4b63}.bar>div{height:100%;background:#f0f2f5;width:50%;transition:width .3s}
+.pill{font-size:12px;padding:4px 9px;border-radius:99px;background:#26364c;color:#dce8f7}.grade{font-weight:800;color:var(--accent);font-size:19px}.move-list{max-height:230px;overflow:auto;border:1px solid var(--line);border-radius:10px}.move-row{display:grid;grid-template-columns:42px 1fr 1fr 70px;gap:8px;padding:8px 10px;border-bottom:1px solid #2c3a50;font-variant-numeric:tabular-nums}.move-row:last-child{border:0}.move-row.active{background:#31425b}.move-row span:last-child{text-align:right}
+.camera{width:100%;aspect-ratio:16/9;background:#080d16;border-radius:10px;overflow:hidden;position:relative}.camera video{width:100%;height:100%;object-fit:cover}.camera .placeholder{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--muted);padding:20px}.camera .guide{position:absolute;inset:12% 13%;border:2px dashed #f2c66d;border-radius:8px;pointer-events:none;box-shadow:0 0 0 999px #0002}
+.note{font-size:12px;color:var(--muted);margin-top:9px}.status{padding:10px 12px;background:#101b2b;border:1px solid var(--line);border-radius:9px;color:#c9d8e9;margin-top:10px;min-height:42px}
+.candidates{display:grid;gap:8px}.candidate{display:flex;justify-content:space-between;background:#202f46;padding:9px 11px;border-radius:8px}.candidate b{color:var(--accent)}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:12px 18px 24px}
+@media(max-width:850px){main{grid-template-columns:1fr;padding:12px}.panel{padding:12px}header{padding:14px}.sq{font-size:clamp(27px,8vw,54px)}}
+</style>
 </head>
 <body>
-  <div class="wrap">
-    <div class="card">
-      <div class="stage" id="stage">
-        <video id="video" autoplay playsinline muted></video>
-        <canvas id="grid" class="layer"></canvas>
-        <svg id="svg" class="layer" viewBox="0 0 800 800">
-          <defs>
-            <marker id="m-green" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#22c55e"/></marker>
-            <marker id="m-red" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#ef4444"/></marker>
-            <marker id="m-amber" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#f59e0b"/></marker>
-          </defs>
-          <g id="arrows"></g>
-        </svg>
-      </div>
-
-      <div class="btns">
-        <button id="camBtn" class="on">تشغيل الكاميرا</button>
-        <button id="baseBtn">ضبط المرجع</button>
-        <button id="autoBtn">تلقائي: إيقاف</button>
-      </div>
-      <div class="btns">
-        <button id="flipBtn">قلب الرقعة</button>
-        <button id="testMoveBtn">اختبار نقلة تلقائية</button>
-        <button id="resetBtn">إعادة الدور</button>
-      </div>
-      <div id="debug" class="debug">المحرك: جاهز (Minimax داخلي سريع). اضغط "تشغيل الكاميرا" أو العب مباشرة على الرقعة السفلية لاختبار الأسهم والتقييم.</div>
-    </div>
-
-    <div class="card">
-      <div class="hud">
-        <div class="box"><small>التقييم</small><strong id="evalTxt">0.00</strong></div>
-        <div class="box"><small>أفضل نقلة</small><strong id="bestTxt">-</strong></div>
-        <div class="box"><small>تصنيف النقلة</small><strong id="clsTxt">-</strong></div>
-      </div>
-      <div id="chips" class="chips"></div>
-      <div id="miniBoard" class="mini-board"></div>
-      <div id="log" class="log"></div>
-    </div>
+<header><div><div class="brand">♞ CHESS <span>AI COACH</span></div><div class="sub">Live training · Camera + engine analysis</div></div><div class="pill" id="engineState">Engine loading…</div></header>
+<main>
+<section class="panel">
+  <div class="row" style="margin-bottom:12px"><h2>Chess board</h2><span class="pill" id="turn">White to move</span></div>
+  <div class="board-wrap"><div class="board" id="board" aria-label="Interactive chessboard"></div></div>
+  <div class="controls">
+    <button class="btn primary" id="undo">Undo</button><button class="btn" id="flip">Flip board</button><button class="btn" id="reset">New game</button><button class="btn" id="analyze">Analyze position</button>
   </div>
-
-  <canvas id="work" width="256" height="256" style="display:none;"></canvas>
-
-  <script>
-    const ChessCtor = window.Chess || (window.chess && window.chess.Chess);
-    const game = ChessCtor ? new ChessCtor() : null;
-
-    const video = document.getElementById('video');
-    const grid = document.getElementById('grid');
-    const gctx = grid.getContext('2d');
-    const work = document.getElementById('work');
-    const wctx = work.getContext('2d');
-    const arrows = document.getElementById('arrows');
-    const debugEl = document.getElementById('debug');
-    const chipsEl = document.getElementById('chips');
-    const logEl = document.getElementById('log');
-    const miniBoardEl = document.getElementById('miniBoard');
-
-    let stream = null, baseFrame = null, autoTimer = null, cooldown = 0, flipped = false, selectedSq = null;
-    let lastArrow = null, topMoves = [];
-
-    const GLYPHS = {
-      p: '♟', n: '♞', b: '♝', r: '♜', q: '♛', k: '♚',
-      P: '♙', N: '♘', B: '♗', R: '♖', Q: '♕', K: '♔'
-    };
-    const VAL = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
-
-    function evalBoard(chessObj) {
-      const b = chessObj.board();
-      let s = 0;
-      for (let r = 0; r < 8; r++) {
-        for (let c = 0; c < 8; c++) {
-          const piece = b[r][c];
-          if (piece) s += (piece.color === 'w' ? 1 : -1) * (VAL[piece.type] || 0);
-        }
-      }
-      return chessObj.turn() === 'w' ? s : -s;
-    }
-
-    function minimax(chessObj, depth, alpha, beta, maximizing) {
-      if (depth === 0 || chessObj.isGameOver()) return evalBoard(chessObj) * (maximizing ? 1 : -1);
-      const moves = chessObj.moves({ verbose: true });
-      if (maximizing) {
-        let best = -1e9;
-        for (const m of moves) {
-          chessObj.move(m);
-          const v = minimax(chessObj, depth - 1, alpha, beta, false);
-          chessObj.undo();
-          if (v > best) best = v;
-          if (best > alpha) alpha = best;
-          if (beta <= alpha) break;
-        }
-        return best;
-      } else {
-        let best = 1e9;
-        for (const m of moves) {
-          chessObj.move(m);
-          const v = minimax(chessObj, depth - 1, alpha, beta, true);
-          chessObj.undo();
-          if (v < best) best = v;
-          if (best < beta) beta = best;
-          if (beta <= alpha) break;
-        }
-        return best;
-      }
-    }
-
-    function getTopMoves(fen, count = 3) {
-      const temp = new ChessCtor(fen);
-      const moves = temp.moves({ verbose: true });
-      const scored = [];
-      for (const m of moves) {
-        temp.move(m);
-        const score = -minimax(temp, 2, -1e9, 1e9, false);
-        temp.undo();
-        scored.push({ move: m, score });
-      }
-      scored.sort((a, b) => b.score - a.score);
-      return scored.slice(0, count);
-    }
-
-    function drawGrid() {
-      const w = grid.clientWidth || 360, h = grid.clientHeight || 360;
-      grid.width = w; grid.height = h;
-      gctx.clearRect(0, 0, w, h);
-      gctx.strokeStyle = 'rgba(255,255,255,0.45)';
-      for (let i = 0; i <= 8; i++) {
-        gctx.beginPath(); gctx.moveTo((w/8)*i, 0); gctx.lineTo((w/8)*i, h); gctx.stroke();
-        gctx.beginPath(); gctx.moveTo(0, (h/8)*i); gctx.lineTo(w, (h/8)*i); gctx.stroke();
-      }
-    }
-
-    function sqCenter(sq) {
-      const file = 'abcdefgh'.indexOf(sq[0]);
-      const rank = Number(sq[1]) - 1;
-      const col = flipped ? 7 - file : file;
-      const row = flipped ? rank : 7 - rank;
-      return { x: (col + 0.5) * 100, y: (row + 0.5) * 100 };
-    }
-
-    function addArrow(from, to, color, marker, width = 16, opacity = 0.92) {
-      const a = sqCenter(from), b = sqCenter(to);
-      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-      line.setAttribute('x1', a.x); line.setAttribute('y1', a.y);
-      line.setAttribute('x2', b.x); line.setAttribute('y2', b.y);
-      line.setAttribute('stroke', color); line.setAttribute('stroke-width', width);
-      line.setAttribute('stroke-linecap', 'round'); line.setAttribute('opacity', opacity);
-      line.setAttribute('marker-end', `url(#${marker})`);
-      arrows.appendChild(line);
-    }
-
-    function renderArrows() {
-      arrows.innerHTML = '';
-      chipsEl.innerHTML = '';
-      topMoves.forEach((item, i) => {
-        const colors = ['#22c55e', '#38bdf8', '#f59e0b'];
-        const markers = ['m-green', 'm-green', 'm-amber'];
-        addArrow(item.move.from, item.move.to, colors[i] || '#22c55e', markers[i] || 'm-green', 16 - i*3, 0.85 - i*0.18);
-        const div = document.createElement('div');
-        div.className = 'chip';
-        div.textContent = `#${i+1} ${item.move.san} (${(item.score/100).toFixed(2)})`;
-        chipsEl.appendChild(div);
-      });
-      if (lastArrow) addArrow(lastArrow.from, lastArrow.to, lastArrow.color, lastArrow.marker, 18, 0.95);
-    }
-
-    function renderMiniBoard() {
-      if (!game) return;
-      miniBoardEl.innerHTML = '';
-      const board = game.board();
-      for (let r = 0; r < 8; r++) {
-        for (let c = 0; c < 8; c++) {
-          const rr = flipped ? 7 - r : r;
-          const cc = flipped ? 7 - c : c;
-          const sqName = 'abcdefgh'[cc] + (8 - rr);
-          const piece = board[rr][cc];
-          const cell = document.createElement('div');
-          cell.className = `sq ${(rr + cc) % 2 === 0 ? 'light' : 'dark'} ${selectedSq === sqName ? 'sel' : ''}`;
-          cell.textContent = piece ? GLYPHS[piece.color === 'w' ? piece.type.toUpperCase() : piece.type] : '';
-          cell.onclick = () => {
-            if (!selectedSq) { selectedSq = sqName; renderMiniBoard(); return; }
-            const ok = applyMove(selectedSq, sqName);
-            selectedSq = null;
-            if (!ok) renderMiniBoard();
-          };
-          miniBoardEl.appendChild(cell);
-        }
-      }
-    }
-
-    function classify(loss) {
-      if (loss <= 25) return { label: 'ممتازة', color: '#22c55e', marker: 'm-green' };
-      if (loss <= 120) return { label: 'عدم دقة', color: '#f59e0b', marker: 'm-amber' };
-      return { label: 'خطأ/كارثة', color: '#ef4444', marker: 'm-red' };
-    }
-
-    function applyMove(from, to) {
-      if (!game) return false;
-      const beforeTop = getTopMoves(game.fen(), 3);
-      const bestBefore = beforeTop[0]?.score ?? 0;
-      const mv = game.move({ from, to, promotion: 'q' });
-      if (!mv) return false;
-
-      const afterTop = getTopMoves(game.fen(), 3);
-      const bestAfter = afterTop[0]?.score ?? 0;
-      const loss = Math.max(0, bestBefore + bestAfter);
-      const info = classify(loss);
-
-      lastArrow = { from: mv.from, to: mv.to, color: info.color, marker: info.marker };
-      topMoves = afterTop;
-
-      document.getElementById('evalTxt').textContent = (bestAfter / 100).toFixed(2);
-      document.getElementById('bestTxt').textContent = afterTop[0]?.move.san || '-';
-      document.getElementById('clsTxt').textContent = info.label;
-
-      const row = document.createElement('div');
-      row.className = 'row';
-      row.innerHTML = `<span><strong>${mv.san}</strong> (الأفضل: ${beforeTop[0]?.move.san || '-'})</span><span style="color:${info.color};font-weight:700">${info.label}</span>`;
-      logEl.prepend(row);
-
-      renderArrows();
-      renderMiniBoard();
-      debugEl.textContent = `تم رصد النقلة ${mv.san} (${info.label}) — أفضل رد قادم: ${afterTop[0]?.move.san || '-'}`;
-      return true;
-    }
-
-    function sampleFrame() {
-      wctx.drawImage(video, 0, 0, work.width, work.height);
-      const d = wctx.getImageData(0, 0, work.width, work.height).data;
-      const cell = work.width / 8;
-      const out = [];
-      for (let r = 0; r < 8; r++) {
-        for (let c = 0; c < 8; c++) {
-          let sum = 0, n = 0;
-          for (let y = r*cell + 6; y < (r+1)*cell - 6; y += 6) {
-            for (let x = c*cell + 6; x < (c+1)*cell - 6; x += 6) {
-              const i = (y*work.width + x)*4;
-              sum += d[i] + d[i+1] + d[i+2]; n++;
-            }
-          }
-          const rank = flipped ? r + 1 : 8 - r;
-          const file = 'abcdefgh'[flipped ? 7 - c : c];
-          out.push({ sq: file + rank, val: sum / n });
-        }
-      }
-      return out;
-    }
-
-    document.getElementById('camBtn').onclick = async () => {
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
-        video.srcObject = stream;
-        await video.play();
-        drawGrid();
-        debugEl.textContent = 'الكاميرا شغالة! اضغط "ضبط المرجع" ثم "تلقائي".';
-      } catch (e) {
-        debugEl.textContent = 'الكاميرا لم تفتح (' + e.name + '). تأكد من HTTPS ومنح الإذن — ومع ذلك يمكنك اختبار الأسهم بالأسفل.';
-      }
-    };
-
-    document.getElementById('baseBtn').onclick = () => {
-      if (!stream) return debugEl.textContent = 'شغّل الكاميرا أولاً.';
-      baseFrame = sampleFrame();
-      debugEl.textContent = 'تم حفظ المرجع.';
-    };
-
-    document.getElementById('autoBtn').onclick = (e) => {
-      if (autoTimer) { clearInterval(autoTimer); autoTimer = null; e.target.textContent = 'تلقائي: إيقاف'; e.target.classList.remove('on'); return; }
-      if (!baseFrame) return debugEl.textContent = 'اضبط المرجع أولاً.';
-      e.target.textContent = 'تلقائي: يعمل'; e.target.classList.add('on');
-      autoTimer = setInterval(() => {
-        if (cooldown > 0) { cooldown--; return; }
-        const curr = sampleFrame();
-        const changed = curr.filter((s, i) => Math.abs(s.val - baseFrame[i].val) > 24).map(s => s.sq);
-        if (changed.length >= 2) {
-          baseFrame = curr;
-          cooldown = 3;
-          const legal = game.moves({ verbose: true });
-          const match = legal.find(m => changed.includes(m.from) && changed.includes(m.to)) || legal.find(m => changed.includes(m.to));
-          if (match) applyMove(match.from, match.to);
-        }
-      }, 900);
-    };
-
-    document.getElementById('flipBtn').onclick = () => { flipped = !flipped; renderArrows(); renderMiniBoard(); };
-    document.getElementById('testMoveBtn').onclick = () => applyMove('e2', 'e4');
-    document.getElementById('resetBtn').onclick = () => {
-      game.reset(); lastArrow = null; logEl.innerHTML = '';
-      topMoves = getTopMoves(game.fen(), 3);
-      document.getElementById('evalTxt').textContent = '0.00';
-      document.getElementById('bestTxt').textContent = topMoves[0]?.move.san || '-';
-      document.getElementById('clsTxt').textContent = '-';
-      renderArrows(); renderMiniBoard();
-    };
-
-    topMoves = getTopMoves(game.fen(), 3);
-    document.getElementById('bestTxt').textContent = topMoves[0]?.move.san || '-';
-    drawGrid();
-    renderArrows();
-    renderMiniBoard();
-  </script>
-</body>
-</html>
+  <div class="status" id="message">Select a piece, then select its destination. Moves are analyzed automatically.</div>
+  <p class="note">Board supports legal moves, captures, castling and promotion. For a physical board, use the camera panel and mirror each move on this digital board in this first release.</p>
+</section>
+<section style="display:grid;gap:18px;align-content:start">
+  <section class="panel">
+    <h2>Live camera</h2>
+    <div class="camera"><video id="video" autoplay playsinline muted></video><div class="placeholder" id="camPlaceholder">Camera is off<br><small>Start camera and position the phone at an angle facing the board.</small></div><div class="guide" id="guide" hidden></div></div>
+    <div class="controls"><button class="btn primary" id="startCam">Start camera</button><button class="btn" id="stopCam" disabled>Stop camera</button><select id="camFacing" aria-label="Camera"><option value="environment">Back camera</option><option value="user">Front camera</option></select></div>
+    <p class="note">Camera access requires HTTPS (GitHub Pages is supported) and permission. The guide is a framing aid, not automatic piece recognition. Angled views need perspective correction and a trained piece detector for reliable automatic move recognition.</p>
+  </section>
+  <section class="panel">
+    <h2>Position evaluation</h2>
+    <div class="evalbox"><div class="eval" id="eval">—</div><div class="bar"><div id="barFill"></div></div><span class="pill" id="depth">Depth —</span></div>
+    <div class="row" style="margin-top:12px"><span class="muted">Last move</span><span class="grade" id="grade">Waiting</span></div>
+    <div class="row" style="margin-top:7px"><span class="muted">Best move</span><b id="bestMove">—</b></div>
+    <div class="row" style="margin-top:7px"><span class="muted">Played move</span><b id="playedMove">—</b></div>
+    <div class="row" style="margin-top:7px"><span class="muted">Loss vs best</span><b id="loss">—</b></div>
+    <h2 style="margin-top:17px">Top candidate moves</h2><div class="candidates" id="candidates"><div class="muted">Make a move to see engine suggestions.</div></div>
+  </section>
+  <section class="panel">
+    <div class="row"><h2>Move history</h2><span class="pill" id="moveCount">0 moves</span></div>
+    <div class="move-list" id="history"></div>
+  </section>
+</section>
+</main>
+<footer>Chess AI Coach · Runs in your browser. Engine is downloaded from a public CDN; no account or backend required.</footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<script>
+(() => {
+"use strict";
+const $=id=>document.getElementById(id), game=new Chess();
+const glyph={wp:"♙",wn:"♘",wb:"♗",wr:"♖",wq:"♕",wk:"♔",bp:"♟",bn:"♞",bb:"♝",br:"♜",bq:"♛",bk:"♚"};
+let selected=null,flipped=false,engine=null,engineReady=false,stream=null,lastMove=null,analysisToken=0,lastAnalysis=null,moveEvaluations=[];
+const files="abcdefgh";
+function squareName(r,c){return files[c]+(8-r)}
+function render(){
+ const board=$("board");board.innerHTML="";
+ const b=game.board();
+ for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+  const rr=flipped?7-r:r,cc=flipped?7-c:c,sq=squareName(rr,cc),piece=b[rr][cc],btn=document.createElement("button");
+  btn.className="sq "+((rr+cc)%2?"dark":"light");btn.dataset.square=sq;
+  if(selected===sq)btn.classList.add("sel");
+  if(lastMove&&(lastMove.from===sq||lastMove.to===sq))btn.classList.add("last");
+  if(piece)btn.textContent=glyph[piece.color+piece.type];
+  if(rr===7){const coord=document.createElement("span");coord.className="coord";coord.textContent=files[cc];btn.append(coord)}
+  if(cc===0){const coord=document.createElement("span");coord.className="coord";coord.style.left="auto";coord.style.right="4px";coord.textContent=rr+1;btn.append(coord)}
+  if(selected){const opts=game.moves({square:selected,verbose:true});if(opts.some(m=>m.to===sq))btn.classList.add(piece?"capture":"legal")}
+  btn.addEventListener("click",()=>onSquare(sq));board.append(btn);
+ }
+ $("turn").textContent=game.turn()==="w"?"White to move":"Black to move";
+ $("moveCount").textContent=game.history().length+" moves";
+ renderHistory();
+}
+function onSquare(sq){
+ if(selected){
+  const opts=game.moves({square:selected,verbose:true}),choice=opts.find(m=>m.to===sq);
+  if(choice){
+   let promotion="q";
+   if(choice.flags.includes("p")){const answer=prompt("Promote to q (queen), r (rook), b (bishop), or n (knight):","q");if(!answer)return;promotion=answer.toLowerCase();if(!["q","r","b","n"].includes(promotion))promotion="q";}
+   const before=game.fen(),san=game.move({from:selected,to:sq,promotion});
+   if(san){lastMove=san;selected=null;render();$("playedMove").textContent=san.san; $("grade").textContent="Analyzing…";$("message").textContent="Move "+san.san+" played. Engine is analyzing.";analyzeMove(before,san);}
+   else selected=null;
+   render();return;
+  }
+ }
+ const p=game.get(sq);selected=p&&p.color===game.turn()?sq:null;render();
+}
+function renderHistory(){
+ const hist=game.history({verbose:true}),el=$("history");el.innerHTML="";
+ for(let i=0;i<hist.length;i+=2){const row=document.createElement("div");row.className="move-row";
+  const n=document.createElement("span");n.textContent=(i/2+1)+".";
+  const w=document.createElement("span");w.textContent=hist[i]?.san||"";
+  const bl=document.createElement("span");bl.textContent=hist[i+1]?.san||"";
+  const ev=document.createElement("span");ev.textContent=moveEvaluations[Math.floor(i/2)]||"";
+  row.append(n,w,bl,ev);el.append(row);
+ }
+ el.scrollTop=el.scrollHeight;
+}
+function setEval(cp){const pawns=cp/100;$("eval").textContent=(pawns>0?"+":"")+pawns.toFixed(2);const white=Math.max(3,Math.min(97,50+Math.atan(pawns/3)*31));$("barFill").style.width=white+"%";}
+function initEngine(){
+ try{
+  const workerCode=`importScripts('https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js');`;
+  const url=URL.createObjectURL(new Blob([workerCode],{type:"text/javascript"}));
+  engine=new Worker(url);
+  engine.onmessage=e=>handleEngine(String(e.data||""));
+  engine.postMessage("uci");
+ }catch(e){$("engineState").textContent="Engine unavailable";$("message").textContent="Could not start Stockfish. Check CDN/network access.";}
+}
+let currentResolve=null,engineLines=[];
+function handleEngine(line){
+ if(line==="uciok"){engine.postMessage("isready");return}
+ if(line==="readyok"){engineReady=true;$("engineState").textContent="Stockfish ready";return}
+ if(line.startsWith("info ")){engineLines.push(line);return}
+ if(line.startsWith("bestmove ")){
+  const best=line.split(/\s+/)[1];if(currentResolve){currentResolve({best,lines:engineLines.slice()});currentResolve=null;}
+ }
+}
+function runEngine(fen,depth=10){
+ return new Promise(resolve=>{
+  if(!engineReady){resolve(null);return}
+  engineLines=[];currentResolve=resolve;engine.postMessage("stop");engine.postMessage("position fen "+fen);engine.postMessage("go depth "+depth);
+  setTimeout(()=>{if(currentResolve===resolve){currentResolve=null;resolve({best:null,lines:engineLines.slice()});}},12000);
+ });
+}
+function parseInfo(lines){
+ const parsed=[];
+ for(const l of lines){const m=l.match(/depth (\d+).*?score (cp|mate) (-?\d+).*? pv ([a-h][1-8][a-h][1-8][qrbn]?)/);if(m)parsed.push({depth:+m[1],type:m[2],score:+m[3],pv:m[4]});}
+ return parsed.sort((a,b)=>b.depth-a.depth);
+}
+function uciToSan(fen,uci){const c=new Chess(fen);const m=c.move({from:uci.slice(0,2),to:uci.slice(2,4),promotion:uci[4]||"q"});return m?m.san:uci;}
+async function analyzeMove(beforeFen,played){
+ const token=++analysisToken;
+ if(!engineReady){$("grade").textContent="Engine offline";return}
+ const afterFen=game.fen();
+ const after=await runEngine(afterFen,10);if(token!==analysisToken||!after)return;
+ const info=parseInfo(after.lines),top=info[0];
+ if(top){setEval(top.type==="mate"?(top.score>0?10000:-10000):top.score);$("depth").textContent="Depth "+top.depth;}
+ $("bestMove").textContent=after.best&&after.best!=="(none)"?uciToSan(afterFen,after.best):"—";
+ $("playedMove").textContent=played.san;
+ // Evaluate the best move from the pre-move position and compare the played position score.
+ const pre=await runEngine(beforeFen,9);if(token!==analysisToken||!pre)return;
+ const preInfo=parseInfo(pre.lines),preTop=preInfo[0];
+ const bestSan=pre.best&&pre.best!=="(none)"?uciToSan(beforeFen,pre.best):"—";
+ $("bestMove").textContent=bestSan;
+ let loss=0;
+ if(preTop&&top&&preTop.type==="cp"&&top.type==="cp"){
+   const side=played.color==="w"?1:-1;
+   loss=Math.max(0,side*(preTop.score-top.score)); // rough centipawn loss; scores may be perspective-dependent
+ }
+ $("loss").textContent=loss?Math.round(loss)+" cp":"—";
+ let grade="Good";
+ if(loss<20)grade="Best / Excellent";
+ else if(loss<50)grade="Good";
+ else if(loss<100)grade="Inaccuracy ?!";
+ else if(loss<200)grade="Mistake ?";
+ else grade="Blunder ??";
+ $("grade").textContent=grade;
+ moveEvaluations[Math.floor((game.history().length-1)/2)]=grade;
+ renderHistory();
+ const candidates=[];
+ if(preInfo.length){for(const p of preInfo.slice(0,3)){const san=uciToSan(beforeFen,p.pv);candidates.push({san,score:p.type==="mate"?"M"+p.score:(p.score/100).toFixed(2)});}}
+ $("candidates").innerHTML=candidates.length?candidates.map(x=>`<div class="candidate"><b>${x.san}</b><span>${x.score}</span></div>`).join(""):'<div class="muted">No candidate lines returned.</div>';
+ $("message").textContent="Analysis complete. "+grade+". Best continuation: "+bestSan;
+}
+$("undo").onclick=()=>{const m=game.undo();if(m){selected=null;lastMove=null;moveEvaluations.pop();analysisToken++;render();$("message").textContent="Move undone.";$("grade").textContent="Waiting";$("bestMove").textContent="—";$("candidates").innerHTML='<div class="muted">Analyze the position to see suggestions.</div>';analyzePosition();}};
+$("flip").onclick=()=>{flipped=!flipped;render()};
+$("reset").onclick=()=>{game.reset();selected=null;lastMove=null;moveEvaluations=[];analysisToken++;render();$("eval").textContent="—";$("grade").textContent="Waiting";$("bestMove").textContent="—";$("playedMove").textContent="—";$("loss").textContent="—";$("candidates").innerHTML='<div class="muted">Make a move to see engine suggestions.</div>';$("message").textContent="New game started."};
+$("analyze").onclick=analyzePosition;
+async function analyzePosition(){if(!engineReady)return;$("grade").textContent="Analyzing…";const r=await runEngine(game.fen(),11);if(!r)return;const p=parseInfo(r.lines).at(-1);if(p){setEval(p.type==="mate"?(p.score>0?10000:-10000):p.score);$("depth").textContent="Depth "+p.depth;}const pv=parseInfo(r.lines).slice(-3).reverse();$("bestMove").textContent=r.best&&r.best!=="(none)"?uciToSan(game.fen(),r.best):"—";$("candidates").innerHTML=pv.map(x=>`<div class="candidate"><b>${uciToSan(game.fen(),x.pv)}</b><span>${x.type==="mate"?"M"+x.score:(x.score/100).toFixed(2)}</span></div>`).join("")||'<div class="muted">No lines available.</div>';$("grade").textContent="Position analyzed";}
+$("startCam").onclick=async()=>{
+ try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:$("camFacing").value},audio:false});$("video").srcObject=stream;$("camPlaceholder").hidden=true;$("guide").hidden=false;$("startCam").disabled=true;$("stopCam").disabled=false;$("message").textContent="Camera active. Keep the full board inside the dashed guide.";}
+ catch(e){$("message").textContent="Camera error: "+e.message+". Use HTTPS and allow camera permission.";}
+};
+$("stopCam").onclick=()=>{if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$("video").srcObject=null;$("camPlaceholder").hidden=false;$("guide").hidden=true;$("startCam").disabled=false;$("stopCam").disabled=true};
+render();initEngine();
+})();
+</script>
+</body></html>
