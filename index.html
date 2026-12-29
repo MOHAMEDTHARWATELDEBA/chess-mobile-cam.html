@@ -3,468 +3,341 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>مدرب الشطرنج التلقائي بالأسهم</title>
+  <title>مدرب الشطرنج بالكاميرا (شغال أوفلاين)</title>
   <script src="https://cdn.jsdelivr.net/npm/chess.js@1.0.0-beta.8/dist/chess.min.js"></script>
   <style>
-    :root {
-      --bg: #070d19;
-      --panel: #111b2e;
-      --border: #263754;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --best: #22c55e;
-      --good: #38bdf8;
-      --inacc: #f59e0b;
-      --mistake: #fb923c;
-      --blunder: #ef4444;
-    }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); padding: 10px; }
+    body { margin: 0; background: #090f1d; color: #f1f5f9; padding: 10px; }
     .wrap { max-width: 680px; margin: auto; display: flex; flex-direction: column; gap: 10px; }
-    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 10px; }
+    .card { background: #131f36; border: 1px solid #273b61; border-radius: 14px; padding: 10px; }
     .stage {
-      position: relative;
-      width: 100%;
-      aspect-ratio: 1 / 1;
-      background: #000;
-      border-radius: 12px;
-      overflow: hidden;
-      touch-action: none;
+      position: relative; width: 100%; aspect-ratio: 1 / 1;
+      background: #000; border-radius: 12px; overflow: hidden; touch-action: none;
     }
-    video, canvas.grid, svg.arrows {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-    }
+    video, canvas.layer, svg.layer { position: absolute; inset: 0; width: 100%; height: 100%; }
     video { object-fit: cover; }
-    .corner {
-      position: absolute;
-      width: 24px; height: 24px;
-      margin: -12px;
-      border-radius: 50%;
-      background: rgba(34,197,94,0.9);
-      border: 2px solid #fff;
-      display: none;
-      z-index: 5;
+    .btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+    button {
+      padding: 11px 8px; border-radius: 10px; border: 1px solid #314b7a;
+      background: #0c1526; color: #fff; font-weight: 700; font-size: 13px; cursor: pointer;
     }
-    .calibrating .corner { display: block; }
-    .bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
-    .bar-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: 6px; }
-    button, select {
-      padding: 10px 8px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: #0a1222;
-      color: var(--text);
-      font-weight: 700;
-      font-size: 13px;
-    }
-    button.active, button.primary { background: var(--best); color: #052e16; border: none; }
-    .hud { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; text-align: center; }
-    .box { background: #0a1222; border: 1px solid var(--border); border-radius: 10px; padding: 8px; }
-    .box small { color: var(--muted); display: block; font-size: 11px; }
-    .box strong { font-size: 17px; }
-    .top-moves { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
-    .chip {
-      background: #0a1222; border: 1px solid var(--border); border-radius: 999px;
-      padding: 5px 10px; font-size: 12px; font-weight: 700;
-    }
-    .chip.m1 { border-color: var(--best); color: #86efac; }
-    .chip.m2 { border-color: var(--good); color: #7dd3fc; }
-    .chip.m3 { border-color: var(--inacc); color: #fcd34d; }
-    .list { max-height: 190px; overflow: auto; margin-top: 8px; display: flex; flex-direction: column; gap: 5px; }
-    .row {
-      display: flex; justify-content: space-between; align-items: center;
-      background: #0a1222; border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 13px;
-    }
-    .pill { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; color: #061018; }
-    .status { font-size: 12px; color: var(--muted); margin-top: 6px; }
+    button.on { background: #22c55e; color: #052e16; border: none; }
+    .hud { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; }
+    .box { background: #0c1526; border: 1px solid #273b61; border-radius: 10px; padding: 8px; }
+    .box small { color: #94a3b8; display: block; font-size: 11px; }
+    .box strong { font-size: 16px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .chip { padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #0c1526; border: 1px solid #22c55e; color: #86efac; }
+    .debug { font-size: 12px; color: #cbd5e1; background: #090f1d; padding: 8px; border-radius: 8px; margin-top: 8px; line-height: 1.5; }
+    .log { max-height: 170px; overflow: auto; margin-top: 8px; display: flex; flex-direction: column; gap: 5px; }
+    .row { display: flex; justify-content: space-between; background: #0c1526; border: 1px solid #273b61; border-radius: 8px; padding: 7px 10px; font-size: 13px; }
+    .mini-board { display: grid; grid-template-columns: repeat(8, 1fr); width: 100%; aspect-ratio: 1/1; border-radius: 8px; overflow: hidden; margin-top: 8px; }
+    .sq { display: flex; align-items: center; justify-content: center; font-size: 22px; user-select: none; }
+    .sq.light { background: #e2e8f0; color: #0f172a; }
+    .sq.dark { background: #475569; color: #f8fafc; }
+    .sq.sel { outline: 3px solid #22c55e; z-index: 2; }
   </style>
 </head>
 <body>
   <div class="wrap">
     <div class="card">
-      <div id="stage" class="stage">
+      <div class="stage" id="stage">
         <video id="video" autoplay playsinline muted></video>
-        <canvas id="gridCanvas" class="grid"></canvas>
-        <svg id="arrowSvg" class="arrows" viewBox="0 0 800 800">
+        <canvas id="grid" class="layer"></canvas>
+        <svg id="svg" class="layer" viewBox="0 0 800 800">
           <defs>
-            <marker id="ah-best" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto">
-              <path d="M0,0 L6,3 L0,6 Z" fill="#22c55e" />
-            </marker>
-            <marker id="ah-good" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto">
-              <path d="M0,0 L6,3 L0,6 Z" fill="#38bdf8" />
-            </marker>
-            <marker id="ah-inacc" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto">
-              <path d="M0,0 L6,3 L0,6 Z" fill="#f59e0b" />
-            </marker>
-            <marker id="ah-mistake" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto">
-              <path d="M0,0 L6,3 L0,6 Z" fill="#fb923c" />
-            </marker>
-            <marker id="ah-blunder" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto">
-              <path d="M0,0 L6,3 L0,6 Z" fill="#ef4444" />
-            </marker>
+            <marker id="m-green" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#22c55e"/></marker>
+            <marker id="m-red" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#ef4444"/></marker>
+            <marker id="m-amber" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#f59e0b"/></marker>
           </defs>
-          <g id="arrowsLayer"></g>
+          <g id="arrows"></g>
         </svg>
-        <div class="corner" data-i="0" style="left:6%;top:6%;"></div>
-        <div class="corner" data-i="1" style="left:94%;top:6%;"></div>
-        <div class="corner" data-i="2" style="left:94%;top:94%;"></div>
-        <div class="corner" data-i="3" style="left:6%;top:94%;"></div>
       </div>
 
-      <div class="bar">
-        <button id="camBtn" class="primary">الكاميرا</button>
+      <div class="btns">
+        <button id="camBtn" class="on">تشغيل الكاميرا</button>
+        <button id="baseBtn">ضبط المرجع</button>
         <button id="autoBtn">تلقائي: إيقاف</button>
-        <button id="calBtn">معايرة 4 زوايا</button>
+      </div>
+      <div class="btns">
         <button id="flipBtn">قلب الرقعة</button>
+        <button id="testMoveBtn">اختبار نقلة تلقائية</button>
+        <button id="resetBtn">إعادة الدور</button>
       </div>
-      <div class="bar-2">
-        <button id="syncBtn">ضبط مرجع الرقعة</button>
-        <button id="resetBtn">بداية جديدة</button>
-      </div>
-      <div id="status" class="status">شغّل الكاميرا، اضبط الزوايا لو لزم، ثم اضغط "ضبط مرجع الرقعة" وفعّل "تلقائي".</div>
+      <div id="debug" class="debug">المحرك: جاهز (Minimax داخلي سريع). اضغط "تشغيل الكاميرا" أو العب مباشرة على الرقعة السفلية لاختبار الأسهم والتقييم.</div>
     </div>
 
     <div class="card">
       <div class="hud">
-        <div class="box"><small>التقييم</small><strong id="evalOut">0.00</strong></div>
-        <div class="box"><small>آخر نقلة</small><strong id="lastMoveOut">-</strong></div>
-        <div class="box"><small>تصنيفها</small><strong id="classOut">-</strong></div>
+        <div class="box"><small>التقييم</small><strong id="evalTxt">0.00</strong></div>
+        <div class="box"><small>أفضل نقلة</small><strong id="bestTxt">-</strong></div>
+        <div class="box"><small>تصنيف النقلة</small><strong id="clsTxt">-</strong></div>
       </div>
-      <div id="topMoves" class="top-moves"></div>
-      <div id="history" class="list"></div>
+      <div id="chips" class="chips"></div>
+      <div id="miniBoard" class="mini-board"></div>
+      <div id="log" class="log"></div>
     </div>
   </div>
 
-  <canvas id="procCanvas" width="320" height="320" style="display:none;"></canvas>
+  <canvas id="work" width="256" height="256" style="display:none;"></canvas>
 
   <script>
+    const ChessCtor = window.Chess || (window.chess && window.chess.Chess);
+    const game = ChessCtor ? new ChessCtor() : null;
+
     const video = document.getElementById('video');
-    const stage = document.getElementById('stage');
-    const gridCanvas = document.getElementById('gridCanvas');
-    const gctx = gridCanvas.getContext('2d');
-    const arrowsLayer = document.getElementById('arrowsLayer');
-    const procCanvas = document.getElementById('procCanvas');
-    const pctx = procCanvas.getContext('2d');
-    const statusEl = document.getElementById('status');
-    const historyEl = document.getElementById('history');
-    const topMovesEl = document.getElementById('topMoves');
+    const grid = document.getElementById('grid');
+    const gctx = grid.getContext('2d');
+    const work = document.getElementById('work');
+    const wctx = work.getContext('2d');
+    const arrows = document.getElementById('arrows');
+    const debugEl = document.getElementById('debug');
+    const chipsEl = document.getElementById('chips');
+    const logEl = document.getElementById('log');
+    const miniBoardEl = document.getElementById('miniBoard');
 
-    const ChessClass = window.Chess || (window.chess && window.chess.Chess);
-    const game = ChessClass ? new ChessClass() : null;
+    let stream = null, baseFrame = null, autoTimer = null, cooldown = 0, flipped = false, selectedSq = null;
+    let lastArrow = null, topMoves = [];
 
-    let stream = null;
-    let autoTimer = null;
-    let baselineSquares = null;
-    let motionCooldown = 0;
-    let flipped = false;
-    let sf = null;
-    let evalQueue = null;
-    let multiPvMap = {};
-    let lastBestCp = 0;
+    const GLYPHS = {
+      p: '♟', n: '♞', b: '♝', r: '♜', q: '♛', k: '♚',
+      P: '♙', N: '♘', B: '♗', R: '♖', Q: '♕', K: '♔'
+    };
+    const VAL = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
 
-    // 4 زوايا معيارية (نسبة 0..1)
-    let corners = [
-      { x: 0.06, y: 0.06 },
-      { x: 0.94, y: 0.06 },
-      { x: 0.94, y: 0.94 },
-      { x: 0.06, y: 0.94 }
-    ];
-
-    function syncCornersUI() {
-      document.querySelectorAll('.corner').forEach((el, i) => {
-        el.style.left = (corners[i].x * 100) + '%';
-        el.style.top = (corners[i].y * 100) + '%';
-      });
-      drawQuadGrid();
-    }
-
-    function lerp(a, b, t) { return a + (b - a) * t; }
-    function bilerp(r, c) {
-      const u = c / 8, v = r / 8;
-      const top = { x: lerp(corners[0].x, corners[1].x, u), y: lerp(corners[0].y, corners[1].y, u) };
-      const bot = { x: lerp(corners[3].x, corners[2].x, u), y: lerp(corners[3].y, corners[2].y, u) };
-      return { x: lerp(top.x, bot.x, v), y: lerp(top.y, bot.y, v) };
-    }
-
-    function drawQuadGrid() {
-      const w = gridCanvas.clientWidth || 400;
-      const h = gridCanvas.clientHeight || 400;
-      gridCanvas.width = w; gridCanvas.height = h;
-      gctx.clearRect(0, 0, w, h);
-      gctx.strokeStyle = 'rgba(255,255,255,0.45)';
-      gctx.lineWidth = 1.2;
-      for (let i = 0; i <= 8; i++) {
-        const p1 = bilerp(i, 0), p2 = bilerp(i, 8);
-        gctx.beginPath(); gctx.moveTo(p1.x * w, p1.y * h); gctx.lineTo(p2.x * w, p2.y * h); gctx.stroke();
-        const q1 = bilerp(0, i), q2 = bilerp(8, i);
-        gctx.beginPath(); gctx.moveTo(q1.x * w, q1.y * h); gctx.lineTo(q2.x * w, q2.y * h); gctx.stroke();
-      }
-    }
-
-    // سحب الزوايا باللمس
-    let activeCorner = null;
-    document.querySelectorAll('.corner').forEach(el => {
-      el.addEventListener('pointerdown', (e) => { activeCorner = Number(el.dataset.i); el.setPointerCapture(e.pointerId); });
-      el.addEventListener('pointermove', (e) => {
-        if (activeCorner === null) return;
-        const rect = stage.getBoundingClientRect();
-        corners[activeCorner] = {
-          x: Math.min(0.98, Math.max(0.02, (e.clientX - rect.left) / rect.width)),
-          y: Math.min(0.98, Math.max(0.02, (e.clientY - rect.top) / rect.height))
-        };
-        syncCornersUI();
-      });
-      el.addEventListener('pointerup', () => { activeCorner = null; });
-    });
-
-    document.getElementById('calBtn').onclick = () => stage.classList.toggle('calibrating');
-    document.getElementById('flipBtn').onclick = () => { flipped = !flipped; renderEngineSuggestions(); };
-
-    function squareToSvgPoint(sq) {
-      const file = 'abcdefgh'.indexOf(sq[0]);
-      const rank = Number(sq[1]) - 1;
-      const r = flipped ? rank : 7 - rank;
-      const c = flipped ? 7 - file : file;
-      const p = bilerp(r + 0.5, c + 0.5);
-      return { x: p.x * 800, y: p.y * 800 };
-    }
-
-    function drawArrow(fromSq, toSq, color, markerId, width = 14, opacity = 0.9) {
-      const a = squareToSvgPoint(fromSq);
-      const b = squareToSvgPoint(toSq);
-      const dx = b.x - a.x, dy = b.y - a.y;
-      const len = Math.hypot(dx, dy) || 1;
-      const shrink = 26;
-      const x1 = a.x + (dx / len) * shrink * 0.5;
-      const y1 = a.y + (dy / len) * shrink * 0.5;
-      const x2 = b.x - (dx / len) * shrink;
-      const y2 = b.y - (dy / len) * shrink;
-
-      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-      line.setAttribute('x1', x1); line.setAttribute('y1', y1);
-      line.setAttribute('x2', x2); line.setAttribute('y2', y2);
-      line.setAttribute('stroke', color);
-      line.setAttribute('stroke-width', width);
-      line.setAttribute('stroke-linecap', 'round');
-      line.setAttribute('opacity', opacity);
-      line.setAttribute('marker-end', `url(#${markerId})`);
-      arrowsLayer.appendChild(line);
-    }
-
-    let currentTopMoves = [];
-    let lastPlayedArrow = null;
-
-    function renderEngineSuggestions() {
-      arrowsLayer.innerHTML = '';
-      topMovesEl.innerHTML = '';
-      const palette = [
-        { color: '#22c55e', marker: 'ah-best', w: 16, op: 0.92, cls: 'm1' },
-        { color: '#38bdf8', marker: 'ah-good', w: 11, op: 0.72, cls: 'm2' },
-        { color: '#f59e0b', marker: 'ah-inacc', w: 9, op: 0.65, cls: 'm3' }
-      ];
-      currentTopMoves.slice(0, 3).forEach((m, idx) => {
-        const p = palette[idx];
-        if (m.uci && m.uci.length >= 4) {
-          drawArrow(m.uci.slice(0, 2), m.uci.slice(2, 4), p.color, p.marker, p.w, p.op);
-        }
-        const chip = document.createElement('div');
-        chip.className = `chip ${p.cls}`;
-        chip.textContent = `#${idx + 1} ${m.san || m.uci} (${(m.cp / 100).toFixed(2)})`;
-        topMovesEl.appendChild(chip);
-      });
-      if (lastPlayedArrow) {
-        drawArrow(lastPlayedArrow.from, lastPlayedArrow.to, lastPlayedArrow.color, lastPlayedArrow.marker, 18, 0.95);
-      }
-    }
-
-    function sampleSquares() {
-      pctx.drawImage(video, 0, 0, procCanvas.width, procCanvas.height);
-      const data = pctx.getImageData(0, 0, procCanvas.width, procCanvas.height).data;
-      const grid = [];
+    function evalBoard(chessObj) {
+      const b = chessObj.board();
+      let s = 0;
       for (let r = 0; r < 8; r++) {
         for (let c = 0; c < 8; c++) {
-          const p = bilerp(r + 0.5, c + 0.5);
-          const cx = Math.floor(p.x * procCanvas.width);
-          const cy = Math.floor(p.y * procCanvas.height);
+          const piece = b[r][c];
+          if (piece) s += (piece.color === 'w' ? 1 : -1) * (VAL[piece.type] || 0);
+        }
+      }
+      return chessObj.turn() === 'w' ? s : -s;
+    }
+
+    function minimax(chessObj, depth, alpha, beta, maximizing) {
+      if (depth === 0 || chessObj.isGameOver()) return evalBoard(chessObj) * (maximizing ? 1 : -1);
+      const moves = chessObj.moves({ verbose: true });
+      if (maximizing) {
+        let best = -1e9;
+        for (const m of moves) {
+          chessObj.move(m);
+          const v = minimax(chessObj, depth - 1, alpha, beta, false);
+          chessObj.undo();
+          if (v > best) best = v;
+          if (best > alpha) alpha = best;
+          if (beta <= alpha) break;
+        }
+        return best;
+      } else {
+        let best = 1e9;
+        for (const m of moves) {
+          chessObj.move(m);
+          const v = minimax(chessObj, depth - 1, alpha, beta, true);
+          chessObj.undo();
+          if (v < best) best = v;
+          if (best < beta) beta = best;
+          if (beta <= alpha) break;
+        }
+        return best;
+      }
+    }
+
+    function getTopMoves(fen, count = 3) {
+      const temp = new ChessCtor(fen);
+      const moves = temp.moves({ verbose: true });
+      const scored = [];
+      for (const m of moves) {
+        temp.move(m);
+        const score = -minimax(temp, 2, -1e9, 1e9, false);
+        temp.undo();
+        scored.push({ move: m, score });
+      }
+      scored.sort((a, b) => b.score - a.score);
+      return scored.slice(0, count);
+    }
+
+    function drawGrid() {
+      const w = grid.clientWidth || 360, h = grid.clientHeight || 360;
+      grid.width = w; grid.height = h;
+      gctx.clearRect(0, 0, w, h);
+      gctx.strokeStyle = 'rgba(255,255,255,0.45)';
+      for (let i = 0; i <= 8; i++) {
+        gctx.beginPath(); gctx.moveTo((w/8)*i, 0); gctx.lineTo((w/8)*i, h); gctx.stroke();
+        gctx.beginPath(); gctx.moveTo(0, (h/8)*i); gctx.lineTo(w, (h/8)*i); gctx.stroke();
+      }
+    }
+
+    function sqCenter(sq) {
+      const file = 'abcdefgh'.indexOf(sq[0]);
+      const rank = Number(sq[1]) - 1;
+      const col = flipped ? 7 - file : file;
+      const row = flipped ? rank : 7 - rank;
+      return { x: (col + 0.5) * 100, y: (row + 0.5) * 100 };
+    }
+
+    function addArrow(from, to, color, marker, width = 16, opacity = 0.92) {
+      const a = sqCenter(from), b = sqCenter(to);
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      line.setAttribute('x1', a.x); line.setAttribute('y1', a.y);
+      line.setAttribute('x2', b.x); line.setAttribute('y2', b.y);
+      line.setAttribute('stroke', color); line.setAttribute('stroke-width', width);
+      line.setAttribute('stroke-linecap', 'round'); line.setAttribute('opacity', opacity);
+      line.setAttribute('marker-end', `url(#${marker})`);
+      arrows.appendChild(line);
+    }
+
+    function renderArrows() {
+      arrows.innerHTML = '';
+      chipsEl.innerHTML = '';
+      topMoves.forEach((item, i) => {
+        const colors = ['#22c55e', '#38bdf8', '#f59e0b'];
+        const markers = ['m-green', 'm-green', 'm-amber'];
+        addArrow(item.move.from, item.move.to, colors[i] || '#22c55e', markers[i] || 'm-green', 16 - i*3, 0.85 - i*0.18);
+        const div = document.createElement('div');
+        div.className = 'chip';
+        div.textContent = `#${i+1} ${item.move.san} (${(item.score/100).toFixed(2)})`;
+        chipsEl.appendChild(div);
+      });
+      if (lastArrow) addArrow(lastArrow.from, lastArrow.to, lastArrow.color, lastArrow.marker, 18, 0.95);
+    }
+
+    function renderMiniBoard() {
+      if (!game) return;
+      miniBoardEl.innerHTML = '';
+      const board = game.board();
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const rr = flipped ? 7 - r : r;
+          const cc = flipped ? 7 - c : c;
+          const sqName = 'abcdefgh'[cc] + (8 - rr);
+          const piece = board[rr][cc];
+          const cell = document.createElement('div');
+          cell.className = `sq ${(rr + cc) % 2 === 0 ? 'light' : 'dark'} ${selectedSq === sqName ? 'sel' : ''}`;
+          cell.textContent = piece ? GLYPHS[piece.color === 'w' ? piece.type.toUpperCase() : piece.type] : '';
+          cell.onclick = () => {
+            if (!selectedSq) { selectedSq = sqName; renderMiniBoard(); return; }
+            const ok = applyMove(selectedSq, sqName);
+            selectedSq = null;
+            if (!ok) renderMiniBoard();
+          };
+          miniBoardEl.appendChild(cell);
+        }
+      }
+    }
+
+    function classify(loss) {
+      if (loss <= 25) return { label: 'ممتازة', color: '#22c55e', marker: 'm-green' };
+      if (loss <= 120) return { label: 'عدم دقة', color: '#f59e0b', marker: 'm-amber' };
+      return { label: 'خطأ/كارثة', color: '#ef4444', marker: 'm-red' };
+    }
+
+    function applyMove(from, to) {
+      if (!game) return false;
+      const beforeTop = getTopMoves(game.fen(), 3);
+      const bestBefore = beforeTop[0]?.score ?? 0;
+      const mv = game.move({ from, to, promotion: 'q' });
+      if (!mv) return false;
+
+      const afterTop = getTopMoves(game.fen(), 3);
+      const bestAfter = afterTop[0]?.score ?? 0;
+      const loss = Math.max(0, bestBefore + bestAfter);
+      const info = classify(loss);
+
+      lastArrow = { from: mv.from, to: mv.to, color: info.color, marker: info.marker };
+      topMoves = afterTop;
+
+      document.getElementById('evalTxt').textContent = (bestAfter / 100).toFixed(2);
+      document.getElementById('bestTxt').textContent = afterTop[0]?.move.san || '-';
+      document.getElementById('clsTxt').textContent = info.label;
+
+      const row = document.createElement('div');
+      row.className = 'row';
+      row.innerHTML = `<span><strong>${mv.san}</strong> (الأفضل: ${beforeTop[0]?.move.san || '-'})</span><span style="color:${info.color};font-weight:700">${info.label}</span>`;
+      logEl.prepend(row);
+
+      renderArrows();
+      renderMiniBoard();
+      debugEl.textContent = `تم رصد النقلة ${mv.san} (${info.label}) — أفضل رد قادم: ${afterTop[0]?.move.san || '-'}`;
+      return true;
+    }
+
+    function sampleFrame() {
+      wctx.drawImage(video, 0, 0, work.width, work.height);
+      const d = wctx.getImageData(0, 0, work.width, work.height).data;
+      const cell = work.width / 8;
+      const out = [];
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
           let sum = 0, n = 0;
-          for (let dy = -6; dy <= 6; dy += 3) {
-            for (let dx = -6; dx <= 6; dx += 3) {
-              const x = Math.min(procCanvas.width - 1, Math.max(0, cx + dx));
-              const y = Math.min(procCanvas.height - 1, Math.max(0, cy + dy));
-              const i = (y * procCanvas.width + x) * 4;
-              sum += data[i] + data[i + 1] + data[i + 2];
-              n++;
+          for (let y = r*cell + 6; y < (r+1)*cell - 6; y += 6) {
+            for (let x = c*cell + 6; x < (c+1)*cell - 6; x += 6) {
+              const i = (y*work.width + x)*4;
+              sum += d[i] + d[i+1] + d[i+2]; n++;
             }
           }
           const rank = flipped ? r + 1 : 8 - r;
           const file = 'abcdefgh'[flipped ? 7 - c : c];
-          grid.push({ sq: file + rank, val: sum / n });
+          out.push({ sq: file + rank, val: sum / n });
         }
       }
-      return grid;
-    }
-
-    function initStockfish() {
-      const url = 'https://cdn.jsdelivr.net/npm/stockfish@16.1.0/src/stockfish-nnue-16-single.js';
-      fetch(url).then(r => r.text()).then(code => {
-        const blob = new Blob([code], { type: 'application/javascript' });
-        sf = new Worker(URL.createObjectURL(blob));
-        sf.onmessage = (e) => {
-          const line = String(e.data || '');
-          if (line.startsWith('info ') && line.includes(' pv ')) {
-            const pvMatch = line.match(/multipv (\d+)/);
-            const idx = pvMatch ? Number(pvMatch[1]) : 1;
-            const cpMatch = line.match(/score cp (-?\d+)/);
-            const mateMatch = line.match(/score mate (-?\d+)/);
-            const pvPart = line.split(' pv ')[1] || '';
-            const firstUci = pvPart.split(/\s+/)[0];
-            let cp = cpMatch ? Number(cpMatch[1]) : 0;
-            if (mateMatch) cp = Number(mateMatch[1]) > 0 ? 9999 : -9999;
-            if (firstUci) multiPvMap[idx] = { uci: firstUci, cp };
-          }
-          if (line.startsWith('bestmove') && evalQueue) {
-            const list = Object.keys(multiPvMap).sort((a,b) => a - b).map(k => multiPvMap[k]);
-            const bestUci = line.split(/\s+/)[1];
-            if (!list.length && bestUci) list.push({ uci: bestUci, cp: 0 });
-            const fn = evalQueue;
-            evalQueue = null;
-            fn(list);
-          }
-        };
-        sf.postMessage('uci');
-        sf.postMessage('setoption name MultiPV value 3');
-        sf.postMessage('isready');
-      }).catch(() => {});
-    }
-
-    function analyzePosition(fen, depth = 11) {
-      return new Promise((resolve) => {
-        if (!sf || !game) return resolve([]);
-        multiPvMap = {};
-        const timer = setTimeout(() => { evalQueue = null; resolve([]); }, 4000);
-        evalQueue = (list) => {
-          clearTimeout(timer);
-          const temp = new ChessClass(fen);
-          const enriched = list.map(item => {
-            const from = item.uci.slice(0, 2), to = item.uci.slice(2, 4), promo = item.uci[4];
-            const mv = temp.move({ from, to, promotion: promo });
-            if (mv) temp.undo();
-            return { ...item, san: mv ? mv.san : item.uci };
-          });
-          resolve(enriched);
-        };
-        sf.postMessage('ucinewgame');
-        sf.postMessage('position fen ' + fen);
-        sf.postMessage('go depth ' + depth);
-      });
-    }
-
-    function classifyLoss(loss) {
-      if (loss <= 20) return { label: 'ممتازة', color: '#22c55e', marker: 'ah-best' };
-      if (loss <= 55) return { label: 'جيدة', color: '#38bdf8', marker: 'ah-good' };
-      if (loss <= 120) return { label: 'عدم دقة', color: '#f59e0b', marker: 'ah-inacc' };
-      if (loss <= 250) return { label: 'خطأ', color: '#fb923c', marker: 'ah-mistake' };
-      return { label: 'كارثة', color: '#ef4444', marker: 'ah-blunder' };
-    }
-
-    async function handleDetectedSquares(changedSqs) {
-      if (!game || changedSqs.length < 2) return;
-      const legal = game.moves({ verbose: true });
-      const candidates = legal.filter(m => changedSqs.includes(m.from) && changedSqs.includes(m.to));
-      if (!candidates.length) return;
-      const chosen = candidates[0];
-
-      const beforeList = await analyzePosition(game.fen(), 10);
-      const bestCpBefore = beforeList[0] ? beforeList[0].cp : lastBestCp;
-
-      const mv = game.move({ from: chosen.from, to: chosen.to, promotion: 'q' });
-      if (!mv) return;
-
-      const afterList = await analyzePosition(game.fen(), 10);
-      const afterCp = afterList[0] ? afterList[0].cp : 0;
-      const loss = Math.max(0, bestCpBefore + afterCp);
-      const info = classifyLoss(loss);
-
-      lastPlayedArrow = { from: mv.from, to: mv.to, color: info.color, marker: info.marker };
-      currentTopMoves = afterList;
-      lastBestCp = afterCp;
-      renderEngineSuggestions();
-
-      document.getElementById('evalOut').textContent = (afterCp / 100).toFixed(2);
-      document.getElementById('lastMoveOut').textContent = mv.san;
-      document.getElementById('classOut').textContent = info.label;
-
-      const row = document.createElement('div');
-      row.className = 'row';
-      row.innerHTML = `<span><strong>${mv.san}</strong> (الأفضل كان: ${beforeList[0]?.san || '-'})</span><span class="pill" style="background:${info.color}">${info.label}</span>`;
-      historyEl.prepend(row);
+      return out;
     }
 
     document.getElementById('camBtn').onclick = async () => {
-      if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; statusEl.textContent = 'الكاميرا متوقفة.'; return; }
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
         video.srcObject = stream;
         await video.play();
-        syncCornersUI();
-        statusEl.textContent = 'الكاميرا جاهزة — اضغط "ضبط مرجع الرقعة" ثم "تلقائي".';
+        drawGrid();
+        debugEl.textContent = 'الكاميرا شغالة! اضغط "ضبط المرجع" ثم "تلقائي".';
       } catch (e) {
-        statusEl.textContent = 'خطأ الكاميرا (تأكد من HTTPS): ' + e.message;
+        debugEl.textContent = 'الكاميرا لم تفتح (' + e.name + '). تأكد من HTTPS ومنح الإذن — ومع ذلك يمكنك اختبار الأسهم بالأسفل.';
       }
     };
 
-    document.getElementById('syncBtn').onclick = async () => {
-      if (!stream) return statusEl.textContent = 'شغّل الكاميرا أولاً.';
-      baselineSquares = sampleSquares();
-      currentTopMoves = await analyzePosition(game.fen(), 11);
-      lastBestCp = currentTopMoves[0]?.cp || 0;
-      lastPlayedArrow = null;
-      renderEngineSuggestions();
-      statusEl.textContent = 'تم حفظ المرجع وعرض أفضل 3 نقلات بالأسهم.';
+    document.getElementById('baseBtn').onclick = () => {
+      if (!stream) return debugEl.textContent = 'شغّل الكاميرا أولاً.';
+      baseFrame = sampleFrame();
+      debugEl.textContent = 'تم حفظ المرجع.';
     };
 
     document.getElementById('autoBtn').onclick = (e) => {
-      if (autoTimer) {
-        clearInterval(autoTimer); autoTimer = null;
-        e.target.textContent = 'تلقائي: إيقاف'; e.target.classList.remove('active');
-        return;
-      }
-      if (!baselineSquares) return statusEl.textContent = 'اضبط مرجع الرقعة أولاً.';
-      e.target.textContent = 'تلقائي: يعمل'; e.target.classList.add('active');
-      autoTimer = setInterval(async () => {
-        if (motionCooldown > 0) { motionCooldown--; return; }
-        const curr = sampleSquares();
-        const changed = [];
-        for (let i = 0; i < 64; i++) {
-          if (Math.abs(curr[i].val - baselineSquares[i].val) > 26) changed.push(curr[i].sq);
-        }
+      if (autoTimer) { clearInterval(autoTimer); autoTimer = null; e.target.textContent = 'تلقائي: إيقاف'; e.target.classList.remove('on'); return; }
+      if (!baseFrame) return debugEl.textContent = 'اضبط المرجع أولاً.';
+      e.target.textContent = 'تلقائي: يعمل'; e.target.classList.add('on');
+      autoTimer = setInterval(() => {
+        if (cooldown > 0) { cooldown--; return; }
+        const curr = sampleFrame();
+        const changed = curr.filter((s, i) => Math.abs(s.val - baseFrame[i].val) > 24).map(s => s.sq);
         if (changed.length >= 2) {
-          baselineSquares = curr;
-          motionCooldown = 3;
-          await handleDetectedSquares(changed);
+          baseFrame = curr;
+          cooldown = 3;
+          const legal = game.moves({ verbose: true });
+          const match = legal.find(m => changed.includes(m.from) && changed.includes(m.to)) || legal.find(m => changed.includes(m.to));
+          if (match) applyMove(match.from, match.to);
         }
       }, 900);
     };
 
+    document.getElementById('flipBtn').onclick = () => { flipped = !flipped; renderArrows(); renderMiniBoard(); };
+    document.getElementById('testMoveBtn').onclick = () => applyMove('e2', 'e4');
     document.getElementById('resetBtn').onclick = () => {
-      if (game) game.reset();
-      historyEl.innerHTML = '';
-      lastPlayedArrow = null;
-      currentTopMoves = [];
-      arrowsLayer.innerHTML = '';
-      topMovesEl.innerHTML = '';
-      document.getElementById('evalOut').textContent = '0.00';
-      document.getElementById('lastMoveOut').textContent = '-';
-      document.getElementById('classOut').textContent = '-';
-      statusEl.textContent = 'تمت إعادة الدور.';
+      game.reset(); lastArrow = null; logEl.innerHTML = '';
+      topMoves = getTopMoves(game.fen(), 3);
+      document.getElementById('evalTxt').textContent = '0.00';
+      document.getElementById('bestTxt').textContent = topMoves[0]?.move.san || '-';
+      document.getElementById('clsTxt').textContent = '-';
+      renderArrows(); renderMiniBoard();
     };
 
-    initStockfish();
-    syncCornersUI();
-    window.addEventListener('resize', drawQuadGrid);
+    topMoves = getTopMoves(game.fen(), 3);
+    document.getElementById('bestTxt').textContent = topMoves[0]?.move.san || '-';
+    drawGrid();
+    renderArrows();
+    renderMiniBoard();
   </script>
 </body>
 </html>
