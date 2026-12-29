@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101827">
-<title>Chess AI Coach</title>
+<title>Chess AI Coach — Live Camera</title>
 <style>
 :root{--bg:#101827;--panel:#182438;--panel2:#202f46;--text:#edf3fb;--muted:#9aabc2;--accent:#f2c66d;--green:#36c98a;--red:#ef6b73;--line:#30415b}
 *{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#0d1522,#17263b);color:var(--text);font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
@@ -33,7 +33,7 @@ body.camera-only{background:#070b12;color:#f4f7fb;min-height:100vh;overflow-x:hi
 .camera-layout{width:100%;max-width:1100px;margin:0 auto;padding:12px;display:block}
 .camera-panel{width:100%;background:#0d1725;border:1px solid #26364b;border-radius:16px;padding:12px;box-shadow:0 15px 45px #0008}
 .camera-stage{position:relative;width:100%;height:min(70vh,760px);min-height:340px;background:#02050a;border-radius:12px;overflow:hidden;touch-action:manipulation}
-.camera-stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#02050a}
+.camera-stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;background:#02050a}
 .camera-arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5;overflow:visible}
 .camera-hud-top,.camera-hud-bottom{position:absolute;z-index:7;background:#07111ddd;border:1px solid #ffffff35;border-radius:12px;padding:9px 13px;box-shadow:0 4px 18px #0008;backdrop-filter:blur(7px);pointer-events:none}
 .camera-hud-top{top:12px;left:12px;display:flex;align-items:center;gap:16px}.camera-hud-top small,.best-block small{display:block;color:#aebfd3;font-size:10px;letter-spacing:.8px}.camera-hud-top strong{display:block;font-size:25px;color:#f2c66d;line-height:1.2}.turn-tag{font-size:11px;color:#dce8f7;background:#24364c;border-radius:20px;padding:6px 9px}
@@ -72,11 +72,10 @@ body.camera-only{background:#070b12;color:#f4f7fb;min-height:100vh;overflow-x:hi
       <button class="action primary" id="startCam">تشغيل الكاميرا</button>
       <button class="action" id="stopCam" disabled>إيقاف</button>
       <button class="action" id="calibrate" disabled>تحديد الرقعة</button>
-      <button class="action" id="analyze">تحليل الوضع</button>
       <select id="camFacing" aria-label="Camera"><option value="environment">الكاميرا الخلفية</option><option value="user">الأمامية</option></select>
       <button class="action danger" id="reset">لعبة جديدة</button>
     </div>
-    <div class="bottom-hint">بعد تحديد الأركان: اضغط مربع القطعة ثم مربع الوصول على صورة الكاميرا لتسجيل نقلتك. الأسهم تعرض أفضل 3 نقلات مباشرة على الرقعة.</div>
+    <div class="bottom-hint">وجّه الكاميرا بحيث تظهر الرقعة كاملة. حدّد أركان الرقعة مرة واحدة بالترتيب: أسفل يسار (a1)، أعلى يسار (a8)، أعلى يمين (h8)، أسفل يمين (h1). بعد ذلك يتعرف النظام على القطع ويتابع النقلات تلقائيًا. ضع الهاتف ثابتًا وإضاءة جيدة.</div>
   </section>
 </main>
 <!-- Internal chess state and compatibility targets; deliberately not displayed. -->
@@ -87,13 +86,17 @@ body.camera-only{background:#070b12;color:#f4f7fb;min-height:100vh;overflow-x:hi
  <button id="undo"></button><button id="flip"></button><div id="guide"></div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"></script>
 <script>
 (() => {
 "use strict";
 const $=id=>document.getElementById(id), game=new Chess();
+const MODEL_URL="https://raw.githubusercontent.com/samegardner/chess-vision/main/models/chesscam_pieces.onnx";
 const glyph={wp:"♙",wn:"♘",wb:"♗",wr:"♖",wq:"♕",wk:"♔",bp:"♟",bn:"♞",bb:"♝",br:"♜",bq:"♛",bk:"♚"};
 let selected=null,flipped=false,engine=null,engineReady=false,stream=null,lastMove=null,analysisToken=0,lastAnalysis=null,moveEvaluations=[],currentArrows=[],selectedArrow=0;
 let boardCorners=[],calibrating=false,cameraSelectedSquare=null;
+let visionSession=null, visionCanvas=document.createElement("canvas"), visionCtx=visionCanvas.getContext("2d",{willReadFrequently:true}), visionTimer=null, visionBusy=false, visionFrames=0, stableCandidate="", stableCount=0, initialAnalyzed=false;
+let smoothedBoard=Array.from({length:64},()=>new Float32Array(12)); const CLASS_NAMES=["b","k","n","p","q","r","B","K","N","P","Q","R"];
 const files="abcdefgh";
 function squareName(r,c){return files[c]+(8-r)}
 function render(){
@@ -142,8 +145,8 @@ function renderHistory(){
 function squareCenter(sq){let f=files.indexOf(sq[0]),rank=Number(sq[1])-1;if(flipped){f=7-f;rank=7-rank;}return {x:(f+.5)*100,y:(7-rank+.5)*100};}
 function boardPoint(u,v){
  const [a,b,c,d]=boardCorners;if(boardCorners.length!==4)return null;
- return {x:(1-u)*(1-v)*a.x+u*(1-v)*b.x+u*v*c.x+(1-u)*v*d.x,
-         y:(1-u)*(1-v)*a.y+u*(1-v)*b.y+u*v*c.y+(1-u)*v*d.y};
+ return {x:(1-u)*v*a.x+(1-u)*(1-v)*b.x+u*(1-v)*c.x+u*v*d.x,
+         y:(1-u)*v*a.y+(1-u)*(1-v)*b.y+u*(1-v)*c.y+u*v*d.y};
 }
 function squarePoint(sq){const file=files.indexOf(sq[0]),rank=Number(sq[1])-1;return boardPoint((file+.5)/8,1-(rank+.5)/8)}
 function drawArrows(){
@@ -164,13 +167,13 @@ function cameraBoardSquare(ev){
  let u=.5,v=.5;for(let k=0;k<12;k++){const p=boardPoint(u,v),pu=boardPoint(u+.001,v),pv=boardPoint(u,v+.001);const ax=(pu.x-p.x)/.001,ay=(pu.y-p.y)/.001,bx=(pv.x-p.x)/.001,by=(pv.y-p.y)/.001,dx=x-p.x,dy=y-p.y,det=ax*by-ay*bx;if(Math.abs(det)<1e-8)break;const du=(dx*by-dy*bx)/det,dv=(dy*ax-dx*ay)/det;u+=du;v+=dv;if(Math.abs(du)+Math.abs(dv)<1e-5)break;}
  if(u<0||u>1||v<0||v>1)return null;const file=Math.min(7,Math.floor(u*8)),rank=7-Math.min(7,Math.floor(v*8));return files[file]+(rank+1);
 }
-function beginCalibration(){boardCorners=[];calibrating=true;currentArrows=[];drawArrows();renderCalibration();$("message").textContent="اضغط أركان الرقعة بالترتيب: أعلى شمال، أعلى يمين، أسفل يمين، أسفل شمال.";}
+function beginCalibration(){boardCorners=[];calibrating=true;currentArrows=[];drawArrows();renderCalibration();$("message").textContent="اضغط أركان الرقعة بالترتيب: أسفل يسار (a1)، أعلى يسار (a8)، أعلى يمين (h8)، أسفل يمين (h1).";}
 function finishCameraMove(from,to){const piece=game.get(from);if(!piece||piece.color!==game.turn())return false;const opts=game.moves({square:from,verbose:true}),choice=opts.find(m=>m.to===to);if(!choice)return false;let promotion="q";if(choice.flags.includes("p")){const a=prompt("Promotion: q, r, b, n","q");if(!a)return false;promotion=["q","r","b","n"].includes(a.toLowerCase())?a.toLowerCase():"q";}const before=game.fen(),played=game.move({from,to,promotion});if(!played)return false;lastMove=played;cameraSelectedSquare=null;$("playedMove").textContent=played.san;$("grade").textContent="Analyzing…";$("turn").textContent=game.turn()==="w"?"White to move":"Black to move";$("message").textContent="تم تسجيل "+played.san+" — جاري تقييم النقلة";analyzeMove(before,played);return true;}
 $("cameraStage").addEventListener("click",ev=>{
- if(!stream)return;const rect=$("cameraStage").getBoundingClientRect(),point={x:(ev.clientX-rect.left)/rect.width,y:(ev.clientY-rect.top)/rect.height};
- if(calibrating){boardCorners.push(point);renderCalibration();if(boardCorners.length===4){calibrating=false;$("message").textContent="تم تحديد الرقعة. اضغط القطعة ثم مربع الوصول لتسجيل النقلة.";drawArrows();}return;}
- const sq=cameraBoardSquare(ev);if(!sq)return;if(!cameraSelectedSquare){const p=game.get(sq);if(p&&p.color===game.turn()){cameraSelectedSquare=sq;$("message").textContent="اختر مربع الوصول للقطعة الموجودة في "+sq.toUpperCase();}return;}
- const from=cameraSelectedSquare;if(sq===from){cameraSelectedSquare=null;$("message").textContent="تم إلغاء تحديد القطعة.";return;}if(finishCameraMove(from,sq))return;const p=game.get(sq);cameraSelectedSquare=p&&p.color===game.turn()?sq:null;$("message").textContent=cameraSelectedSquare?"تم تحديد "+sq.toUpperCase()+" — اختر مربع الوصول":"النقلة غير قانونية. اختار مربع وصول صحيح.";
+ if(!stream || !calibrating)return;
+ const rect=$("cameraStage").getBoundingClientRect(),point={x:(ev.clientX-rect.left)/rect.width,y:(ev.clientY-rect.top)/rect.height};
+ boardCorners.push(point);renderCalibration();
+ if(boardCorners.length===4){calibrating=false;$("message").textContent="تم تحديد الرقعة. جاري تحميل نموذج التعرف…";loadVisionModel().then(()=>{if(visionSession){startVisionLoop();if(!initialAnalyzed){initialAnalyzed=true;setTimeout(()=>analyzePosition(),2500);}}}).catch(err=>{$("message").textContent="تعذر تحميل نموذج الرؤية: "+err.message;});}
 });
 
 function updateCameraHud(bestText,alternatives){$("camEval").textContent=$("eval").textContent;$("camBest").textContent=bestText||"—";$("camAlternatives").textContent=alternatives||"";}
@@ -187,7 +190,7 @@ function initEngine(){
 let currentResolve=null,engineLines=[];
 function handleEngine(line){
  if(line==="uciok"){engine.postMessage("setoption name MultiPV value 3");engine.postMessage("isready");return}
- if(line==="readyok"){engineReady=true;$("engineState").textContent="Stockfish ready";return}
+ if(line==="readyok"){engineReady=true;$("engineState").textContent=visionSession?"Stockfish + Vision ready":"Stockfish ready";if(visionSession)setTimeout(()=>analyzePosition(),700);return}
  if(line.startsWith("info ")){engineLines.push(line);return}
  if(line.startsWith("bestmove ")){
   const best=line.split(/\s+/)[1];if(currentResolve){currentResolve({best,lines:engineLines.slice()});currentResolve=null;}
@@ -249,7 +252,6 @@ window.chessCoachShowArrow=i=>{selectedArrow=i;const a=currentArrows[i];if(a){$(
 $("undo").onclick=()=>{const m=game.undo();if(m){selected=null;lastMove=null;moveEvaluations.pop();currentArrows=[];analysisToken++;render();$("message").textContent="Move undone.";$("grade").textContent="Waiting";$("bestMove").textContent="—";$("candidates").innerHTML='<div class="muted">Analyze the position to see suggestions.</div>';analyzePosition();}};
 $("flip").onclick=()=>{flipped=!flipped;render()};
 $("reset").onclick=()=>{game.reset();selected=null;lastMove=null;moveEvaluations=[];analysisToken++;render();$("eval").textContent="—";updateCameraHud("Analyze position","Top moves appear here");$("grade").textContent="Waiting";$("bestMove").textContent="—";$("playedMove").textContent="—";$("loss").textContent="—";$("evalChange").textContent="—";currentArrows=[];$("candidates").innerHTML='<div class="muted">Make a move to see engine suggestions.</div>';$("message").textContent="New game started."};
-$("analyze").onclick=analyzePosition;
 $("calibrate").onclick=beginCalibration;
 async function analyzePosition(){
  if(!engineReady)return;$("grade").textContent="Analyzing…";
@@ -263,11 +265,95 @@ async function analyzePosition(){
  $("grade").textContent="Position analyzed";$("message").textContent="أفضل 3 نقلات مرسومة على صورة الكاميرا بعد معايرة أركان الرقعة.";
 }
 $("startCam").onclick=async()=>{
- try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:$("camFacing").value},audio:false});$("video").srcObject=stream;$("camPlaceholder").hidden=true;$("startCam").disabled=true;$("stopCam").disabled=false;$("calibrate").disabled=false;$("message").textContent="الكاميرا تعمل. اضغط تحديد الرقعة ثم حدد الأركان الأربعة.";}
+ try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:$("camFacing").value,width:{ideal:1280},height:{ideal:720}},audio:false});$("video").srcObject=stream;await $("video").play();$("camPlaceholder").hidden=true;$("startCam").disabled=true;$("stopCam").disabled=false;$("calibrate").disabled=false;$("message").textContent="الكاميرا تعمل. اضغط تحديد الرقعة ثم حدد الأركان الأربعة بالترتيب الموضح.";}
  catch(e){$("message").textContent="Camera error: "+e.message+". Use HTTPS and allow camera permission.";}
 };
-$("stopCam").onclick=()=>{if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$("video").srcObject=null;$("camPlaceholder").hidden=false;$("startCam").disabled=false;$("stopCam").disabled=true;$("calibrate").disabled=true;boardCorners=[];calibrating=false;renderCalibration();$("cameraArrowLayer").innerHTML=""};
+$("stopCam").onclick=()=>{stopVisionLoop();if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$("video").srcObject=null;$("camPlaceholder").hidden=false;$("startCam").disabled=false;$("stopCam").disabled=true;$("calibrate").disabled=true;boardCorners=[];calibrating=false;visionSession=null;visionFrames=0;stableCandidate="";stableCount=0;initialAnalyzed=false;smoothedBoard=Array.from({length:64},()=>new Float32Array(12));renderCalibration();$("cameraArrowLayer").innerHTML=""};
+
+// ---------------- Browser-side chess vision (LeYOLO ONNX) ----------------
+function halfToFloat(h){const s=(h&0x8000)?-1:1,e=(h>>10)&31,f=h&1023;if(e===0)return s*Math.pow(2,-14)*(f/1024);if(e===31)return f?NaN:s*Infinity;return s*Math.pow(2,e-15)*(1+f/1024)}
+function floatToHalf(val){const f=new Float32Array(1);f[0]=val;const x=new Uint32Array(f.buffer)[0],sign=(x>>>16)&0x8000;let mant=(x&0x7fffff),exp=(x>>>23)&255;if(exp===255)return sign|0x7c00;if(exp>142)return sign|0x7c00;if(exp<113){if(exp<103)return sign;mant|=0x800000;const t=125-exp;return sign|((mant+(1<<(t-1)))>>t)}return sign|((exp-112)<<10)|((mant+0x1000)>>13)}
+async function loadVisionModel(){
+ if(visionSession)return visionSession;
+ if(!window.ort)throw new Error("ONNX Runtime لم يتم تحميله. تحقق من اتصال الإنترنت.");
+ $("engineState").textContent="Loading vision model…";
+ ort.env.wasm.wasmPaths="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
+ visionSession=await ort.InferenceSession.create(MODEL_URL,{executionProviders:["wasm"],graphOptimizationLevel:"all"});
+ $("engineState").textContent=engineReady?"Stockfish + Vision ready":"Vision model ready";
+ $("message").textContent="نموذج التعرف جاهز. اترك الرقعة ظاهرة أمام الكاميرا؛ سيتم اكتشاف النقلات تلقائيًا.";
+ return visionSession;
+}
+function stopVisionLoop(){if(visionTimer){clearTimeout(visionTimer);visionTimer=null;}visionBusy=false;}
+function startVisionLoop(){stopVisionLoop();visionFrames=0;stableCandidate="";stableCount=0;visionTick();}
+function squareFromImagePoint(x,y){
+ if(boardCorners.length!==4)return null;
+ let u=.5,v=.5;
+ for(let k=0;k<14;k++){
+  const p=boardPoint(u,v),pu=boardPoint(u+.001,v),pv=boardPoint(u,v+.001);
+  const ax=(pu.x-p.x)/.001,ay=(pu.y-p.y)/.001,bx=(pv.x-p.x)/.001,by=(pv.y-p.y)/.001,dx=x-p.x,dy=y-p.y,det=ax*by-ay*bx;
+  if(Math.abs(det)<1e-8)break;const du=(dx*by-dy*bx)/det,dv=(dy*ax-dx*ay)/det;u+=du;v+=dv;if(Math.abs(du)+Math.abs(dv)<1e-5)break;
+ }
+ if(u<0||u>=1||v<0||v>=1)return null;
+ const file=Math.min(7,Math.floor(u*8)),rank=8-Math.min(7,Math.floor(v*8));return files[file]+rank;
+}
+async function detectFrame(){
+ const video=$("video");if(!visionSession||video.readyState<2||boardCorners.length!==4)return;
+ const W=480,H=288,vw=video.videoWidth,vh=video.videoHeight;if(!vw||!vh)return;
+ const scale=Math.min(W/vw,H/vh),nw=Math.round(vw*scale),nh=Math.round(vh*scale),px=Math.floor((W-nw)/2),py=Math.floor((H-nh)/2);
+ visionCanvas.width=W;visionCanvas.height=H;visionCtx.fillStyle="rgb(114,114,114)";visionCtx.fillRect(0,0,W,H);visionCtx.drawImage(video,px,py,nw,nh);
+ const pixels=visionCtx.getImageData(0,0,W,H).data, tensorData=new Uint16Array(3*W*H);
+ for(let i=0;i<W*H;i++){tensorData[i]=floatToHalf(pixels[i*4]/255);tensorData[W*H+i]=floatToHalf(pixels[i*4+1]/255);tensorData[2*W*H+i]=floatToHalf(pixels[i*4+2]/255);}
+ const tensor=new ort.Tensor("float16",tensorData,[1,3,H,W]);
+ const output=await visionSession.run({images:tensor});const out=output[Object.keys(output)[0]],data=out.data,dims=out.dims;
+ const N=dims[dims.length-1],channels=dims[dims.length-2];if(channels!==16)throw new Error("شكل خرج النموذج غير متوقع: "+dims.join("×"));
+ const board=Array.from({length:64},()=>new Float32Array(12));
+ for(let i=0;i<N;i++){
+  const val=(c)=>data instanceof Uint16Array?halfToFloat(data[c*N+i]):data[c*N+i];
+  let best=0,conf=0;for(let c=0;c<12;c++){const s=val(4+c);if(s>conf){conf=s;best=c;}}
+  if(conf<.22)continue;
+  const cx=(val(0)-px)/scale,cy=(val(1)-py)/scale,bw=val(2)/scale,bh=val(3)/scale;
+  const anchorX=(cx)/vw,anchorY=(cy+bh/2-bw/3)/vh;
+  const square=squareFromImagePoint(anchorX,anchorY);if(!square)continue;
+  const file=files.indexOf(square[0]),rank=Number(square[1]),idx=(rank-1)*8+file;
+  for(let c=0;c<12;c++){const s=val(4+c);if(s>board[idx][c])board[idx][c]=s;}
+ }
+ for(let i=0;i<64;i++)for(let c=0;c<12;c++)smoothedBoard[i][c]=visionFrames===0?board[i][c]:.58*smoothedBoard[i][c]+.42*board[i][c];
+ visionFrames++;
+ inferPhysicalMove();
+}
+function expectedClass(piece){if(!piece)return -1;const ch=piece.color==="w"?piece.type.toUpperCase():piece.type;return CLASS_NAMES.indexOf(ch)}
+function positionVisionScore(chess){
+ const b=chess.board();let score=0;
+ for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+  const piece=b[r][c],idx=(7-r)*8+c,cls=expectedClass(piece);let p;
+  if(cls<0){let mx=0;for(let k=0;k<12;k++)mx=Math.max(mx,smoothedBoard[idx][k]);p=Math.max(.025,1-mx);}
+  else p=Math.max(.008,smoothedBoard[idx][cls]);
+  score+=Math.log(p);
+ }
+ return score;
+}
+function inferPhysicalMove(){
+ if(visionFrames<5)return;
+ const currentScore=positionVisionScore(game),moves=game.moves({verbose:true});if(!moves.length)return;
+ let best=null,second=-Infinity,bestScore=-Infinity;
+ for(const m of moves){const trial=new Chess(game.fen());trial.move({from:m.from,to:m.to,promotion:m.promotion||"q"});const s=positionVisionScore(trial);if(s>bestScore){second=bestScore;bestScore=s;best=m;}else if(s>second)second=s;}
+ const gain=bestScore-currentScore;
+ if(!best||gain<1.15||bestScore-second<.08){stableCandidate="";stableCount=0;return;}
+ const uci=best.from+best.to+(best.promotion||"");if(uci===stableCandidate)stableCount++;else{stableCandidate=uci;stableCount=1;}
+ if(stableCount<3)return;
+ const before=game.fen(),played=game.move({from:best.from,to:best.to,promotion:best.promotion||"q"});if(!played)return;
+ stableCandidate="";stableCount=0;lastMove=played;render();$("playedMove").textContent=played.san;$("grade").textContent="Analyzing…";$("message").textContent="تم رصد النقلة تلقائيًا: "+played.san+". جاري تحليل الوضع…";
+ analyzeMove(before,played);
+}
+async function visionTick(){
+ if(!stream||!visionSession)return;
+ if(!visionBusy){visionBusy=true;try{await detectFrame();}catch(e){$("message").textContent="خطأ في التعرف على الرقعة: "+e.message;stopVisionLoop();return;}finally{visionBusy=false;}}
+ visionTimer=setTimeout(visionTick,650);
+}
+// Stockfish is initialized independently; show both model states when ready.
+
 render();initEngine();
 })();
 </script>
+<!-- Piece detector model: ChessCam LeYOLO ONNX, credited to CameraChessWeb / samegardner chess-vision (AGPL-3.0). -->
 </body></html>
